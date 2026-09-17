@@ -138,6 +138,9 @@ class AssignmentService
         // إشعار المدرس + أولياء أمور الطالب
         $student = auth('admin')->user();
         notifyAdmin($assignment->teacher_id, __('تسليم واجب جديد'), $student->name . ' - ' . $assignment->title, 'info', route('admin.assignments.show', $assignment->id));
+        foreach ($student->parents ?? [] as $parent) {
+            notifyAdmin($parent->id, __('تسليم واجب جديد'), $student->name . ' - ' . $assignment->title, 'info', route('admin.assignments.show', $assignment->id));
+        }
 
         if ($request->ajax()) {
             return response()->json(['message' => __('تم تسليم الواجب بنجاح'), 'url' => route('admin.assignments.show', $assignment->id)]);

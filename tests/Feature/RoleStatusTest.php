@@ -53,9 +53,13 @@ class RoleStatusTest extends LmsTestCase
         $this->assertDatabaseHas('statuses', ['slug' => 'graded', 'color' => 'success']);
     }
 
-    public function test_branding_requires_admin(): void
+    public function test_branding_teacher_manages_own_identity(): void
     {
-        $this->loginAs($this->teacher)->get('/dashboard/branding')->assertForbidden();
+        // المدرس يدير هويته الخاصة (صفحة مستقلة) — ليست ثغرة
+        $this->loginAs($this->teacher)->get('/dashboard/branding')->assertOk();
         $this->loginAs($this->admin)->get('/dashboard/branding')->assertOk();
+        // الطالب وولي الأمر ممنوعان
+        $this->loginAs($this->student)->get('/dashboard/branding')->assertForbidden();
+        $this->loginAs($this->parent)->get('/dashboard/branding')->assertForbidden();
     }
 }

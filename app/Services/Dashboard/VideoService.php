@@ -179,8 +179,7 @@ class VideoService
             return;
         }
         if ($user->type === 'parent') {
-            // ولي الأمر: صفوف أبنائه فقط
-            abort_unless(in_array($video->grade, allowedGrades($user) ?? []), 403, __('غير مصرح لك'));
+            // ولي الأمر: متابعة قراءة فقط (مفتوح) — يتماشى مع EnsureOwnsContent
             return;
         }
 

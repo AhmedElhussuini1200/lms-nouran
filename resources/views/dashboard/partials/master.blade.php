@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html
-    @if (!isArabic()) lang="en" direction="ltr" style="direction:ltr" @else lang="ar" direction="rtl"
+    @if (!isArabic()) lang="en" dir="ltr" style="direction:ltr" @else lang="ar" dir="rtl"
     style="direction:rtl" @endif
     data-theme-mode="{{ setting('theme_mode') ?? 'light' }}" data-theme="{{ setting('theme_mode') ?? 'light' }}">
 <!--begin::Head-->

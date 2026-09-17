@@ -44,8 +44,8 @@ class PaymentCheckoutService
 
     public function sendOtp(Payment $payment, float $amount, $user, ?string $receiptPath = null): void
     {
-        // ثابت للتجربة حالياً — يتبدل بكود عشوائي في الإنتاج
-        $code = '123456';
+        // كود عشوائي دائماً — للتجارب المحلية فقط يمكن تثبيته عبر OTP_FIXED_CODE
+        $code = config('app.otp_fixed_code') ?: (string) random_int(100000, 999999);
         Cache::put($this->otpKey($payment, $user), [
             'hash' => hash('sha256', $code),
             'amount' => $amount,

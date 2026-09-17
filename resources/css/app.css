@@ -1,3 +1,9 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/*
+ * ملاحظة توافق Metronic:
+ * الداشبورد يعمل بحزم Metronic الجاهزة (public/assets) ولا يحمّل هذا الملف
+ * (@vite معطّل عمداً) حتى لا يضرب Preflight الخاص بـ Tailwind ستايلات Bootstrap.
+ * هذا الملف مخصص لصفحات الموقع العام المستقبلية فقط — لا تفعّله داخل
+ * dashboard.partials.master.
+ */

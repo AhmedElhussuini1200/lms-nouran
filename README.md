@@ -51,7 +51,7 @@ php artisan schedule:run
 | `OPENAI_API_KEY` | إجابات AI أعمق |
 | `PAYMOB_API_KEY` / `FAWRY_API_KEY` + `*_MERCHANT/HMAC` | دفع حقيقي بدل التجريبي |
 | `WHATSAPP_*` | بوابة الواتساب |
-| كود OTP التجريبي | `123456` (يتغير للإنتاج) |
+| كود OTP التجريبي | عشوائي دائماً — ثبّته محلياً فقط عبر `OTP_FIXED_CODE` |
 
 ## الاختبارات
 

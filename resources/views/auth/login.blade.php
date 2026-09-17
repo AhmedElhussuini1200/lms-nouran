@@ -128,13 +128,13 @@ style="direction:rtl" @endif
                             </div>
                             <!--end::Input group=-->
                             <!--begin::Wrapper-->
-                            {{-- <div class="d-flex flex-stack flex-wrap gap-3 fs-base fw-semibold mb-8">
+                            <div class="d-flex flex-stack flex-wrap gap-3 fs-base fw-semibold mb-8">
                                 <div></div>
                                 <!--begin::Link-->
-                                <a href="authentication/layouts/overlay/reset-password.html" class="link-primary">{{
+                                <a href="{{ route('admin.password.request') }}" class="link-primary">{{
                                     __('Forgot Password ?') }}</a>
                                 <!--end::Link-->
-                            </div> --}}
+                            </div>
                             <!--end::Wrapper-->
                             <!--begin::Submit button-->
                             <div class="d-grid mb-10">

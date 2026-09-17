@@ -61,10 +61,17 @@ Route::group(['namespace' => 'Dashboard\Auth', 'middleware' => 'set_locale'], fu
 
     Route::post('admin/login', [AdminAuthController::class, 'login'])->name('admin.login');
     Route::post('admin/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
+
+    // نسيان كلمة المرور (admin guard + admins broker)
+    Route::get('admin/forgot-password', [AdminAuthController::class, 'showLinkRequestForm'])->name('admin.password.request');
+    Route::post('admin/forgot-password', [AdminAuthController::class, 'sendResetLinkEmail'])->name('admin.password.email');
+    Route::get('admin/reset-password/{token}', [AdminAuthController::class, 'showResetForm'])->name('admin.password.reset');
+    Route::post('admin/reset-password', [AdminAuthController::class, 'reset'])->name('admin.password.update');
 });
 
 // ------------------ Broadcast ------------------
-Route::middleware('auth:sanctum')->group(function () {
+// مصادقة قنوات البث بجلسة المتصفح عبر admin guard — كل الأدوار مسجلة به
+Route::middleware(['web', 'auth:admin'])->group(function () {
     Broadcast::routes();
 });
 

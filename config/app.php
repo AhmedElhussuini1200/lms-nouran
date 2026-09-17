@@ -126,5 +126,7 @@ return [
     'Setting' => Anlutro\LaravelSettings\Facade::class,
 ],
 
+    // كود OTP ثابت للتجارب المحلية فقط — اتركه فارغاً في الإنتاج
+    'otp_fixed_code' => env('OTP_FIXED_CODE'),
 
 ];

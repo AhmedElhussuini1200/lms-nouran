@@ -72,9 +72,15 @@ class OnlinePayService
             if (! $secret || ! $hmac) {
                 return false;
             }
-            $keys = ['amount_cents', 'created_at', 'currency', 'error_occured', 'has_parent_transaction', 'id', 'integration_id', 'is_3d_secure', 'is_auth', 'is_capture', 'is_refunded', 'is_standalone_payment', 'is_voided', 'order', 'owner', 'pending', 'source_data_pan', 'source_data_sub_type', 'source_data_type', 'success'];
-            $concatenated = implode('', array_map(fn ($k) => $payload['obj'][$k] ?? $payload[$k] ?? '', $keys));
-            return hash_equals(hash_hmac('sha512', $concatenated, $secret), strtolower($hmac));
+            $keys = ['amount_cents', 'created_at', 'currency', 'error_occured', 'has_parent_transaction', 'id', 'integration_id', 'is_3d_secure', 'is_auth', 'is_capture', 'is_refunded', 'is_standalone_payment', 'is_voided', 'order.id', 'owner', 'pending', 'source_data.pan', 'source_data.sub_type', 'source_data.type', 'success'];
+            $obj = $payload['obj'] ?? [];
+            $concatenated = implode('', array_map(function ($k) use ($obj) {
+                $v = data_get($obj, $k, '');
+
+                return is_bool($v) ? ($v ? 'true' : 'false') : (string) $v;
+            }, $keys));
+
+            return hash_equals(hash_hmac('sha512', $concatenated, $secret), strtolower((string) $hmac));
         }
 
         if ($provider === 'fawry') {
@@ -89,5 +95,36 @@ class OnlinePayService
         }
 
         return false;
+    }
+
+    /**
+     * يستخرج من callback موثّق: رقم الفاتورة + مرجع العملية عند البوابة + المبلغ + هل نجحت.
+     * مرجع التاجر بصيغة PAY-{payment_id}-{time} (نفس اللي بنبعته في paymobIntention/fawryCharge).
+     *
+     * @return array{payment_id: int, gateway_ref: string, amount: float, success: bool}|null
+     */
+    public function parseCallback(string $provider, array $payload): ?array
+    {
+        if ($provider === 'paymob') {
+            $obj = $payload['obj'] ?? [];
+            $merchantRef = (string) data_get($obj, 'order.merchant_order_id', '');
+            $gatewayRef = (string) data_get($obj, 'id', '');
+            $amount = ((float) data_get($obj, 'amount_cents', 0)) / 100;
+            $success = filter_var(data_get($obj, 'success'), FILTER_VALIDATE_BOOLEAN)
+                && ! filter_var(data_get($obj, 'pending'), FILTER_VALIDATE_BOOLEAN)
+                && ! filter_var(data_get($obj, 'is_refunded'), FILTER_VALIDATE_BOOLEAN)
+                && ! filter_var(data_get($obj, 'is_voided'), FILTER_VALIDATE_BOOLEAN);
+        } else {
+            $merchantRef = (string) ($payload['merchantRefNumber'] ?? '');
+            $gatewayRef = (string) ($payload['fawryRefNumber'] ?? $payload['referenceNumber'] ?? '');
+            $amount = (float) ($payload['orderAmount'] ?? 0);
+            $success = strtoupper((string) ($payload['orderStatus'] ?? '')) === 'PAID';
+        }
+
+        if (! preg_match('/^PAY-(\d+)-\d+$/', $merchantRef, $m) || $gatewayRef === '') {
+            return null;
+        }
+
+        return ['payment_id' => (int) $m[1], 'gateway_ref' => $gatewayRef, 'amount' => $amount, 'success' => $success];
     }
 }

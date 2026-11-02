@@ -12,7 +12,7 @@ class CourseRepository implements CourseRepositoryInterface
     {
         $user = auth('admin')->user();
 
-        $query = Course::with('teacher:id,name')->orderBy('scheduled_at', 'desc');
+        $query = Course::with('teacher:id,name')->visibleTo($user)->orderBy('scheduled_at', 'desc');
 
         // قفل الصف: الطالب صفه فقط وولي الأمر صفوف أبنائه — يتجاهل أي grade في الرابط
         $allowed = allowedGrades($user);

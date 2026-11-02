@@ -22,6 +22,7 @@ class AiTutorService
 
         $courses = Course::query()
             ->when($user?->grade, fn ($qq) => $qq->where('grade', $user->grade))
+            ->when($user, fn ($qq) => $qq->visibleTo($user))
             ->where(function ($qq) use ($keywords, $question) {
                 foreach (array_slice($keywords, 0, 5) as $k) {
                     $qq->orWhere('title', 'like', "%{$k}%")->orWhere('description', 'like', "%{$k}%");

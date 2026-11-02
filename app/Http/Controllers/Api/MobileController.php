@@ -76,6 +76,16 @@ class MobileController extends Controller
             if ($tid) {
                 $query->where('teacher_id', $tid);
             }
+            $enrolled = $u->enrolledTeachers()->pluck('admins.id');
+            if ($enrolled->isNotEmpty()) {
+                $query->whereIn('teacher_id', $enrolled);
+            }
+        }
+        if ($u->type === 'teacher') {
+            $query->where('teacher_id', $u->id);
+        }
+        if ($u->type === 'parent') {
+            $u->limitToChildrenContent($query);
         }
 
         return $query;
@@ -83,7 +93,7 @@ class MobileController extends Controller
 
     public function courses(Request $request)
     {
-        $q = $this->teacherScope($request, Course::with('teacher:id,name,brand_name')->latest());
+        $q = $this->teacherScope($request, Course::with('teacher:id,name,brand_name')->visibleTo($request->user())->latest());
 
         return \App\Http\Resources\Api\CourseResource::collection($q->paginate(20));
     }
@@ -105,7 +115,7 @@ class MobileController extends Controller
     public function submitExam(Request $request, Exam $exam)
     {
         $u = $request->user();
-        abort_unless($u->type === 'student', 403);
+        abort_unless($u->type === 'student' && $u->canAccessContent($exam), 403);
         if (! $exam->canAttempt($u->id)) {
             return response()->json(['message' => 'غير متاح'], 422);
         }
@@ -151,12 +161,16 @@ class MobileController extends Controller
         if ($u->type === 'parent') {
             $q->whereIn('student_id', $u->students()->pluck('admins.id'));
         }
+        if ($u->type === 'teacher') {
+            $q->where('teacher_id', $u->id);
+        }
 
         return \App\Http\Resources\Api\PaymentResource::collection($q->paginate(20));
     }
 
     public function leaderboard(Request $request)
     {
+        abort_if($request->user()->type === 'parent', 403);
         $grade = $request->get('grade', $request->user()->grade ?? '3_secondary');
         $board = Admin::where('type', 'student')->where('grade', $grade)->get()->map(function ($s) {
             $s->points = (int) StudentPoint::where('student_id', $s->id)->sum('points');
@@ -172,6 +186,7 @@ class MobileController extends Controller
     {
         $u = $request->user();
         $videos = Video::when($u->type === 'student', fn ($q) => $q->where('grade', $u->grade))
+            ->when($u->type === 'parent', fn ($q) => $u->limitToChildrenContent($q))
             ->when($u->current_teacher_id, fn ($q) => $q->where('teacher_id', $u->current_teacher_id))
             ->latest()->limit(20)->get(['id', 'title', 'video_url', 'duration_seconds']);
 

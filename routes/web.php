@@ -59,14 +59,14 @@ Route::group(['namespace' => 'Dashboard\Auth', 'middleware' => 'set_locale'], fu
     // نوفّر alias عام باسم 'login' عشان أي حاجة في لارفيل تتوقعه
     Route::get('login', [AdminAuthController::class, 'showLoginForm'])->name('login');
 
-    Route::post('admin/login', [AdminAuthController::class, 'login'])->name('admin.login');
+    Route::post('admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:10,1')->name('admin.login');
     Route::post('admin/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
 
     // نسيان كلمة المرور (admin guard + admins broker)
     Route::get('admin/forgot-password', [AdminAuthController::class, 'showLinkRequestForm'])->name('admin.password.request');
-    Route::post('admin/forgot-password', [AdminAuthController::class, 'sendResetLinkEmail'])->name('admin.password.email');
+    Route::post('admin/forgot-password', [AdminAuthController::class, 'sendResetLinkEmail'])->middleware('throttle:5,1')->name('admin.password.email');
     Route::get('admin/reset-password/{token}', [AdminAuthController::class, 'showResetForm'])->name('admin.password.reset');
-    Route::post('admin/reset-password', [AdminAuthController::class, 'reset'])->name('admin.password.update');
+    Route::post('admin/reset-password', [AdminAuthController::class, 'reset'])->middleware('throttle:5,1')->name('admin.password.update');
 });
 
 // ------------------ Broadcast ------------------

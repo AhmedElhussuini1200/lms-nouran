@@ -1,9 +1,12 @@
 /**
  * LMS WhatsApp Gateway (Baileys)
- * - Pair once: open GET /qr and scan from your WhatsApp (Linked devices)
- * - Send: POST /send { to: "2010...", message: "..." } with header x-api-key
+ * All routes need header x-api-key. Binds to localhost; Laravel proxies /qr and /status to the dashboard.
+ * - Pair once: GET /qr and scan from your WhatsApp (Linked devices)
+ * - Send: POST /send { to: "2010...", message: "..." }
  * - Status: GET /status
  */
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const QRCode = require('qrcode');
 const {
@@ -14,8 +17,24 @@ const {
 } = require('@whiskeysockets/baileys');
 
 const PORT = process.env.GATEWAY_PORT || 3100;
-const API_KEY = process.env.GATEWAY_API_KEY || 'change-me';
-const AUTH_DIR = process.env.GATEWAY_AUTH_DIR || './auth-state';
+const HOST = process.env.GATEWAY_HOST || '127.0.0.1';
+// نفس مفتاح Laravel: من البيئة، وإلا من WHATSAPP_GATEWAY_KEY في ../.env
+function laravelKey() {
+    try {
+        const env = fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8');
+        const line = env.match(/^WHATSAPP_GATEWAY_KEY=(.*)$/m);
+        return line ? line[1].trim().replace(/^["']|["']$/g, '') : '';
+    } catch {
+        return '';
+    }
+}
+const API_KEY = process.env.GATEWAY_API_KEY || laravelKey();
+const AUTH_DIR = process.env.GATEWAY_AUTH_DIR || path.join(__dirname, 'auth-state');
+
+if (!API_KEY || API_KEY === 'change-me') {
+    console.error('Set WHATSAPP_GATEWAY_KEY in .env (or GATEWAY_API_KEY) to a non-default value');
+    process.exit(1);
+}
 
 const app = express();
 app.use(express.json());
@@ -58,16 +77,19 @@ async function connect() {
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
             console.log('DISCONNECTED, code:', code);
-            if (code !== DisconnectReason.loggedOut) {
-                setTimeout(connect, 5000);
-            } else {
-                console.log('LOGGED OUT — delete auth-state dir and rescan');
+            connectedNumber = null;
+            if (code === DisconnectReason.loggedOut) {
+                // الجلسة اتلغت من واتساب: نشيلها جنب ونطلع QR جديد
+                console.log('LOGGED OUT — archiving session, new QR coming');
+                fs.rmSync(AUTH_DIR + '.expired', { recursive: true, force: true });
+                fs.renameSync(AUTH_DIR, AUTH_DIR + '.expired');
             }
+            setTimeout(connect, 5000);
         }
     });
 }
 
-app.get('/qr', async (req, res) => {
+app.get('/qr', checkKey, async (req, res) => {
     if (!lastQr) {
         return res.json({ ok: true, connected: !!connectedNumber, number: connectedNumber });
     }
@@ -75,7 +97,7 @@ app.get('/qr', async (req, res) => {
     QRCode.toFileStream(res, lastQr, { width: 300 });
 });
 
-app.get('/status', (req, res) => {
+app.get('/status', checkKey, (req, res) => {
     res.json({ ok: true, connected: !!connectedNumber, number: connectedNumber });
 });
 
@@ -102,7 +124,7 @@ app.post('/send', checkKey, async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
-    console.log('Gateway listening on http://localhost:' + PORT);
+app.listen(PORT, HOST, () => {
+    console.log('Gateway listening on http://' + HOST + ':' + PORT);
     connect();
 });

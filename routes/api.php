@@ -3,9 +3,9 @@
 use App\Http\Controllers\Api\MobileController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('login', [MobileController::class, 'login']);
+Route::post('login', [MobileController::class, 'login'])->middleware('throttle:10,1');
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('me', [MobileController::class, 'me']);
     Route::get('my-teachers', [MobileController::class, 'myTeachers']);
     Route::post('select-teacher', [MobileController::class, 'selectTeacher']);

@@ -26,7 +26,7 @@ class ProfileRepository implements ProfileRepositoryInterface
     public function updateProfilePassword(array $data)
     {
         $admin = auth()->user();
-        $admin->update($data);
+        $admin->update($data + ['must_change_password' => false]);
         return $admin;
     }
 }

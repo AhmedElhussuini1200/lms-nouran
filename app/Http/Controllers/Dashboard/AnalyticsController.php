@@ -44,11 +44,22 @@ class AnalyticsController extends Controller
     public function parentReport(Admin $student)
     {
         $user = auth('admin')->user();
-        abort_unless(in_array($user->type, ['admin', 'teacher']) || ($user->type === 'parent' && $user->students()->where('admins.id', $student->id)->exists()) || ($user->type === 'student' && $user->id === $student->id), 403);
+        abort_unless($user->type === 'admin'
+            || ($user->type === 'teacher' && $user->enrolledStudents()->where('admins.id', $student->id)->exists())
+            || ($user->type === 'parent' && $user->students()->where('admins.id', $student->id)->exists())
+            || ($user->type === 'student' && $user->id === $student->id), 403);
 
-        $results = ExamResult::with('exam:id,title')->where('student_id', $student->id)->latest()->limit(20)->get();
-        $absences = Attendance::where('student_id', $student->id)->where('status', 'absent')->count();
-        $payments = Payment::where('student_id', $student->id)->latest()->limit(12)->get();
+        // المدرس يشوف اللي يخصه من بيانات الطالب بس
+        $teacherId = $user->type === 'teacher' ? $user->id : null;
+        $results = ExamResult::with('exam:id,title')->where('student_id', $student->id)
+            ->when($teacherId, fn ($q) => $q->whereHas('exam', fn ($e) => $e->where('teacher_id', $teacherId)))
+            ->latest()->limit(20)->get();
+        $absences = Attendance::where('student_id', $student->id)->where('status', 'absent')
+            ->when($teacherId, fn ($q) => $q->whereHas('course', fn ($c) => $c->where('teacher_id', $teacherId)))
+            ->count();
+        $payments = Payment::where('student_id', $student->id)
+            ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))
+            ->latest()->limit(12)->get();
 
         $html = view('dashboard.analytics.parent-report-pdf', compact('student', 'results', 'absences', 'payments'))->render();
         $mpdf = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'default_font' => 'dejavusans']);
@@ -63,9 +74,24 @@ class AnalyticsController extends Controller
 
     protected function computeRisk()
     {
-        return Admin::where('type', 'student')->with('parents')->get()->map(function ($s) {
-            $s->avg = (float) (ExamResult::where('student_id', $s->id)->avg('marks_obtained') ?? 0);
-            $s->absences = Attendance::where('student_id', $s->id)->where('status', 'absent')->where('date', '>=', now()->subDays(30))->count();
+        $user = auth('admin')->user();
+        $teacherId = $user->type === 'teacher' ? $user->id : null;
+
+        $students = Admin::where('type', 'student')
+            ->when($teacherId, fn ($q) => $q->whereIn('id', $user->enrolledStudents()->pluck('admins.id')))
+            ->with('parents')->get();
+
+        $averages = ExamResult::whereIn('student_id', $students->pluck('id'))
+            ->when($teacherId, fn ($q) => $q->whereHas('exam', fn ($e) => $e->where('teacher_id', $teacherId)))
+            ->selectRaw('student_id, AVG(marks_obtained) as average')->groupBy('student_id')->pluck('average', 'student_id');
+        $absences = Attendance::whereIn('student_id', $students->pluck('id'))
+            ->where('status', 'absent')->where('date', '>=', now()->subDays(30))
+            ->when($teacherId, fn ($q) => $q->whereHas('course', fn ($c) => $c->where('teacher_id', $teacherId)))
+            ->selectRaw('student_id, COUNT(*) as total')->groupBy('student_id')->pluck('total', 'student_id');
+
+        return $students->map(function ($s) use ($averages, $absences) {
+            $s->avg = (float) ($averages[$s->id] ?? 0);
+            $s->absences = (int) ($absences[$s->id] ?? 0);
             $s->risk = ($s->avg < 50 || $s->absences >= 3) ? 'high' : (($s->avg < 65 || $s->absences >= 2) ? 'medium' : 'low');
             return $s;
         })->sortBy(fn ($s) => ['high' => 0, 'medium' => 1, 'low' => 2][$s->risk])->values();

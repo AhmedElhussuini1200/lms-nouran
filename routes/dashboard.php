@@ -23,7 +23,7 @@ use App\Http\Controllers\Dashboard\DashboardController;
 
 // كل المسجلين (admin/teacher/student/parent) يقدروا يفتحوا الداشبورد والفيديوهات
 // إدارة المستخدمين والإعدادات محمية بـ role:admin + authorize داخل الكنترولر
-Route::prefix('dashboard')->name('admin.')->middleware(['auth:admin'])->group(function () {
+Route::prefix('dashboard')->name('admin.')->middleware(['auth:admin', 'active', 'password.changed', 'parent.limit'])->group(function () {
 
     // لوحة التحكم الرئيسية حسب نوع المستخدم (admin/teacher/student/parent)
     Route::get('/', [DashboardController::class, 'index'])->name('index');
@@ -68,8 +68,8 @@ Route::prefix('dashboard')->name('admin.')->middleware(['auth:admin'])->group(fu
     Route::get('reports/engagement.pdf', [\App\Http\Controllers\Dashboard\ReportController::class, 'engagementPdf'])->name('reports.engagement');
     // دفع أونلاين
     Route::post('payments/{payment}/checkout', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'checkout'])->name('onlinepay.checkout');
-    Route::post('payments/{payment}/confirm', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'confirm'])->name('onlinepay.confirm');
-    Route::post('payments/{payment}/verify-otp', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'verifyOtp'])->name('onlinepay.verify');
+    Route::post('payments/{payment}/confirm', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'confirm'])->middleware('throttle:6,1')->name('onlinepay.confirm');
+    Route::post('payments/{payment}/verify-otp', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'verifyOtp'])->middleware('throttle:10,1')->name('onlinepay.verify');
     Route::post('payments/{payment}/review', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'review'])->name('onlinepay.review');
     Route::get('payments/{payment}/receipt', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'receipt'])->name('onlinepay.receipt');
     Route::post('payments/callback/{provider}', [\App\Http\Controllers\Dashboard\OnlinePaymentController::class, 'callback'])->withoutMiddleware(['auth:admin'])->name('onlinepay.callback');
@@ -82,14 +82,14 @@ Route::prefix('dashboard')->name('admin.')->middleware(['auth:admin'])->group(fu
     Route::get('wallet', [\App\Http\Controllers\Dashboard\GrowthController::class, 'wallet'])->name('wallet');
     // AI مساعد
     Route::get('ai', [\App\Http\Controllers\Dashboard\AiController::class, 'index'])->name('ai.index');
-    Route::post('ai/ask', [\App\Http\Controllers\Dashboard\AiController::class, 'ask'])->name('ai.ask');
-    Route::post('ai/quiz', [\App\Http\Controllers\Dashboard\AiController::class, 'quiz'])->name('ai.quiz');
+    Route::post('ai/ask', [\App\Http\Controllers\Dashboard\AiController::class, 'ask'])->middleware('throttle:20,1')->name('ai.ask');
+    Route::post('ai/quiz', [\App\Http\Controllers\Dashboard\AiController::class, 'quiz'])->middleware('throttle:20,1')->name('ai.quiz');
     // لايف
     Route::post('courses/{course}/live/start', [\App\Http\Controllers\Dashboard\LiveController::class, 'start'])->middleware('owns')->name('live.start');
-    Route::get('live/{course}', [\App\Http\Controllers\Dashboard\LiveController::class, 'room'])->name('live.room');
-    Route::post('live/{course}/stop', [\App\Http\Controllers\Dashboard\LiveController::class, 'stop'])->name('live.stop');
-    Route::post('live/{course}/message', [\App\Http\Controllers\Dashboard\LiveController::class, 'message'])->name('live.message');
-    Route::get('live/{course}/feed', [\App\Http\Controllers\Dashboard\LiveController::class, 'feed'])->name('live.feed');
+    Route::get('live/{course}', [\App\Http\Controllers\Dashboard\LiveController::class, 'room'])->middleware('owns')->name('live.room');
+    Route::post('live/{course}/stop', [\App\Http\Controllers\Dashboard\LiveController::class, 'stop'])->middleware('owns')->name('live.stop');
+    Route::post('live/{course}/message', [\App\Http\Controllers\Dashboard\LiveController::class, 'message'])->middleware('owns')->name('live.message');
+    Route::get('live/{course}/feed', [\App\Http\Controllers\Dashboard\LiveController::class, 'feed'])->middleware('owns')->name('live.feed');
     // تحليلات
     Route::get('analytics/at-risk', [\App\Http\Controllers\Dashboard\AnalyticsController::class, 'atRisk'])->name('analytics.risk');
     Route::post('analytics/alert-parents', [\App\Http\Controllers\Dashboard\AnalyticsController::class, 'alertParents'])->name('analytics.alert');
@@ -101,6 +101,14 @@ Route::prefix('dashboard')->name('admin.')->middleware(['auth:admin'])->group(fu
     Route::post('results/{result}/grade', [ExamController::class, 'grade'])->middleware('owns')->name('results.grade');
     Route::get('branding', [BrandingController::class, 'index'])->name('branding.index');
     Route::put('branding', [BrandingController::class, 'update'])->name('branding.update');
+    // الخزنة (إدارة فقط): إيراد + أنصبة المدرسين + مصروفات
+    Route::middleware('role:admin')->prefix('finance')->name('finance.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Dashboard\FinanceController::class, 'index'])->name('index');
+        Route::post('expenses', [\App\Http\Controllers\Dashboard\FinanceController::class, 'storeExpense'])->name('expenses.store');
+        Route::delete('expenses/{expense}', [\App\Http\Controllers\Dashboard\FinanceController::class, 'destroyExpense'])->name('expenses.destroy');
+        Route::post('teachers/{teacher}/payout', [\App\Http\Controllers\Dashboard\FinanceController::class, 'payout'])->name('payout');
+        Route::put('teachers/{teacher}/share', [\App\Http\Controllers\Dashboard\FinanceController::class, 'share'])->name('share');
+    });
     Route::get('payments/monthly-pdf', [PaymentController::class, 'monthlyPdf'])->name('payments.monthly-pdf');
     Route::post('payments/generate', [PaymentController::class, 'generate'])->name('payments.generate');
     Route::resource('payments', PaymentController::class)->except(['show']);
@@ -108,6 +116,8 @@ Route::prefix('dashboard')->name('admin.')->middleware(['auth:admin'])->group(fu
     Route::put('statuses/{status}', [StatusController::class, 'update'])->name('statuses.update');
     Route::get('whatsapp', [WhatsappController::class, 'index'])->name('whatsapp.index');
     Route::get('whatsapp/logs', [WhatsappController::class, 'logs'])->name('whatsapp.logs');
+    Route::get('whatsapp/gateway/qr', [WhatsappController::class, 'gatewayQr'])->middleware('role:admin')->name('whatsapp.gateway.qr');
+    Route::get('whatsapp/gateway/status', [WhatsappController::class, 'gatewayStatus'])->middleware('role:admin')->name('whatsapp.gateway.status');
     Route::post('whatsapp/send', [WhatsappController::class, 'send'])->name('whatsapp.send');
     Route::get('whatsapp/templates', [WhatsappTemplateController::class, 'index'])->name('whatsapp.templates');
     Route::post('whatsapp/templates', [WhatsappTemplateController::class, 'store'])->name('whatsapp.templates.store');
@@ -153,7 +163,9 @@ Route::prefix('dashboard')->name('admin.')->middleware(['auth:admin'])->group(fu
     /**  ====================SETTINGS & TRASH======================  **/
     Route::get('settings', [DashboardSettingController::class, 'index'])->name('settings.index');
 
-    Route::get('trash/{modelName?}', [TrashController::class, 'index'])->name('trash')->where('modelName', 'Admin');
-    Route::get('trash/{modelName}/{id}', [TrashController::class, 'restore'])->where('modelName', 'Admin');
-    Route::delete('trash/{modelName}/{id}', [TrashController::class, 'forceDelete'])->where('modelName', 'Admin');
+    Route::middleware('role:admin')->group(function () {
+        Route::get('trash/{modelName?}', [TrashController::class, 'index'])->name('trash')->where('modelName', 'Admin');
+        Route::get('trash/{modelName}/{id}', [TrashController::class, 'restore'])->where('modelName', 'Admin');
+        Route::delete('trash/{modelName}/{id}', [TrashController::class, 'forceDelete'])->where('modelName', 'Admin');
+    });
 });

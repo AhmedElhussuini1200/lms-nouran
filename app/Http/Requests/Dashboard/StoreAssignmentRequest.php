@@ -22,7 +22,7 @@ class StoreAssignmentRequest extends FormRequest
             'subject' => ['nullable', 'string', 'max:255'],
             'due_date' => ['nullable', 'date'],
             'total_marks' => ['nullable', 'numeric', 'min:0'],
-            'file' => ['nullable', 'file', 'max:10240'],
+            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,png,webp', 'max:10240'],
             'course_id' => ['nullable', 'exists:courses,id'],
         ];
     }

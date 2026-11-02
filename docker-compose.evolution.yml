@@ -3,9 +3,9 @@ services:
     image: atendize/evolution-api:v2
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
-      - AUTHENTICATION_API_KEY=lms-evo-key-CHANGE-ME
+      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY:?set EVOLUTION_API_KEY}
       - DATABASE_ENABLED=false
     volumes:
       - ./evolution-data:/evolution/instances

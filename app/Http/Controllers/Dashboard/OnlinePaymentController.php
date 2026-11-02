@@ -30,14 +30,18 @@ class OnlinePaymentController extends Controller
         if (! $pay->verifyCallback($provider, $request->all())) {
             return response()->json(['ok' => false], 403);
         }
-        $payment = Payment::where('transaction_ref', 'like', strtoupper($provider) . '%')
-            ->latest()->firstOrFail();
-        $amount = (float) ($request->input('obj.amount_cents', 0) / 100 ?: $request->input('orderAmount', 0));
-        if ($amount > 0) {
-            $payment->update(['paid_amount' => $payment->paid_amount + $amount, 'paid_at' => now()]);
+        $event = $pay->parseCallback($provider, $request->all());
+        if (! $event) {
+            return response()->json(['ok' => false], 422);
+        }
+        // عملية غير ناجحة: نرد 200 عشان البوابة ما تعيدش الإرسال، من غير تسجيل مبلغ
+        if (! $event['success'] || $event['amount'] <= 0) {
+            return response()->json(['ok' => true, 'applied' => false]);
         }
 
-        return response()->json(['ok' => true]);
+        $applied = $this->checkout->applyGatewayPayment($provider, $event['payment_id'], $event['gateway_ref'], $event['amount']);
+
+        return response()->json(['ok' => true, 'applied' => $applied]);
     }
 
     // تأكيد الدفع — خطوة 1: رفع الإيصال + إرسال OTP واتساب لرقم الدافع
@@ -49,7 +53,9 @@ class OnlinePaymentController extends Controller
         // إعادة إرسال: لو في طلب معلق (مبلغ + إيصال محفوظين) مش لازم رفع من جديد
         $pending = \Illuminate\Support\Facades\Cache::get("pay_otp:{$payment->id}:{$me->id}");
         if (! $request->hasFile('receipt') && $pending) {
-            $this->checkout->sendOtp($payment, $pending['amount'], $me, $pending['receipt'] ?? null);
+            if (! $this->checkout->sendOtp($payment, $pending['amount'], $me, $pending['receipt'] ?? null)) {
+                return back()->with('error_message', __('تعذر إرسال كود التحقق — حاول مرة أخرى بعد قليل'));
+            }
 
             return view('dashboard.payments.otp', compact('payment'))->with('success', __('تم إرسال كود جديد'));
         }
@@ -64,7 +70,9 @@ class OnlinePaymentController extends Controller
         }
 
         $receiptPath = 'storage/' . $request->file('receipt')->store('pay_receipts', 'public');
-        $this->checkout->sendOtp($payment, (float) $request->paid_amount, $me, $receiptPath);
+        if (! $this->checkout->sendOtp($payment, (float) $request->paid_amount, $me, $receiptPath)) {
+            return back()->with('error_message', __('تعذر إرسال كود التحقق — حاول مرة أخرى بعد قليل'));
+        }
 
         return view('dashboard.payments.otp', compact('payment'));
     }
@@ -88,14 +96,14 @@ class OnlinePaymentController extends Controller
     // اعتماد/رفض الإيصال (مدرس/إدارة)
     public function review(Request $request, Payment $payment)
     {
-        abort_unless(in_array(auth('admin')->user()->type, ['admin', 'teacher']), 403);
+        Gate::forUser(auth('admin')->user())->authorize('review', $payment);
         $request->validate(['decision' => ['required', 'in:approve,reject']]);
         if ($request->decision === 'approve') {
             $this->checkout->approve($payment, auth('admin')->user());
 
             return back()->with('success', __('تم اعتماد الدفعة'));
         }
-        $this->checkout->reject($payment);
+        $this->checkout->reject($payment, auth('admin')->user());
 
         return back()->with('success', __('تم رفض الإيصال وإرجاع المبلغ'));
     }

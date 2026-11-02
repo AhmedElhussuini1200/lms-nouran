@@ -2097,5 +2097,8 @@
   "Login": "تسجيل الدخول",
   "Important alert to increase website performance": "تنبيه مهم لزيادة أداء الموقع",
   "In the case of attaching images, please compress the size of the images and we will recommend to you": "في حالة إرفاق صور، يرجى ضغط حجم الصور ونرشح لك",
-  "In the case of attaching a video, please compress the size of the videos and we will recommend a program for you": "في حالة إرفاق فيديو، يرجى ضغط حجم الفيديوهات ونرشح لك برنامج"
+  "In the case of attaching a video, please compress the size of the videos and we will recommend a program for you": "في حالة إرفاق فيديو، يرجى ضغط حجم الفيديوهات ونرشح لك برنامج",
+  "1_secondary": "الأول الثانوي",
+  "2_secondary": "الثاني الثانوي",
+  "3_secondary": "الثالث الثانوي"
 }

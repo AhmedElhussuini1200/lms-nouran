@@ -17,4 +17,17 @@
 <button class="btn btn-primary" form="payment-update-form">{{ __('حفظ التحصيل') }}</button>
 </div>
 </div>
+
+<div class="card mt-7"><div class="card-header"><h3 class="card-title fw-bold">{{ __('سجل الحركات') }}</h3>@if($payment->teacher)<div class="card-toolbar text-muted fs-7">{{ __('المدرس') }}: <b class="ms-1">{{ $payment->teacher->brand_name ?? $payment->teacher->name }}</b></div>@endif</div>
+<div class="card-body p-0"><div class="table-responsive"><table class="table table-row-bordered align-middle gy-3 mb-0">
+<thead><tr class="fw-bold text-muted"><th class="ps-6">{{ __('التاريخ') }}</th><th>{{ __('المبلغ') }}</th><th>{{ __('النوع') }}</th><th>{{ __('الحالة') }}</th><th>{{ __('الدافع') }}</th><th class="pe-6">{{ __('الإيصال') }}</th></tr></thead>
+<tbody>@forelse($payment->transactions as $tx)<tr>
+<td class="ps-6">{{ $tx->created_at->format('Y-m-d H:i') }}</td>
+<td class="fw-bold {{ (float) $tx->amount < 0 ? 'text-danger' : '' }}" dir="ltr" style="text-align:start">{{ $tx->amount }}</td>
+<td>{{ ['cash'=>__('تحصيل'),'receipt'=>__('إيصال تحويل'),'gateway'=>__('بوابة دفع'),'adjustment'=>__('تصحيح'),'opening'=>__('رصيد افتتاحي')][$tx->source] ?? $tx->source }}</td>
+<td><span class="badge badge-light-{{ ['approved'=>'success','pending'=>'warning','rejected'=>'danger'][$tx->status] ?? 'secondary' }}">{{ ['approved'=>__('معتمد'),'pending'=>__('بانتظار المراجعة'),'rejected'=>__('مرفوض')][$tx->status] ?? $tx->status }}</span></td>
+<td class="fs-8">{{ $tx->payer_name ?? '—' }}</td>
+<td class="pe-6">@if($tx->receipt_image)<a href="{{ asset($tx->receipt_image) }}" target="_blank" class="badge badge-light-info">{{ __('إيصال') }}</a>@else — @endif</td>
+</tr>@empty<tr><td colspan="6" class="text-center text-muted py-8">{{ __('لا توجد حركات بعد') }}</td></tr>@endforelse</tbody>
+</table></div></div></div>
 @endsection

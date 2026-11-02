@@ -13,7 +13,7 @@
 <a href="{{ route('admin.courses.show', $c->id) }}" class="d-flex align-items-center gap-3 p-3 rounded text-hover-primary bg-hover-light"><span class="symbol symbol-35px"><span class="symbol-label bg-light-primary"><i class="ki-outline ki-book-open fs-4 text-primary"></i></span></span><span class="fw-bold text-gray-800">{{ $c->title }}</span></a>
 @endforeach
 @foreach(($result['videos'] ?? []) as $v)
-<a href="{{ route('admin.videos.show', $v->id) }}" class="d-flex align-items-center gap-3 p-3 rounded text-hover-primary bg-hover-light"><span class="symbol symbol-35px"><span class="symbol-label bg-light-danger"><i class="ki-outline ki-video fs-4 text-danger"></i></span></span><span class="fw-bold text-gray-800">{{ $v->title }}</span></a>
+<a href="{{ route('admin.videos.show', $v->id) }}" class="d-flex align-items-center gap-3 p-3 rounded text-hover-primary bg-hover-light"><span class="symbol symbol-35px"><span class="symbol-label bg-light-danger"><i class="ki-outline ki-youtube fs-4 text-danger"></i></span></span><span class="fw-bold text-gray-800">{{ $v->title }}</span></a>
 @endforeach
 @endif
 </div>

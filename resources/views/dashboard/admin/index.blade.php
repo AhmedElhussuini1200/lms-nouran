@@ -21,13 +21,13 @@
 <!--begin::Hero-->
 <div class="card mb-7 overflow-hidden">
     <div class="card-body p-0">
-        <div class="d-flex flex-column flex-md-row align-items-md-center gap-5 p-7" style="background: linear-gradient(120deg, {{ brand('primary_color', '#1b84ff') }} 0%, {{ brand('primary_color', '#1b84ff') }}cc 55%, {{ brand('secondary_color', '#17c653') }}bb 100%);">
+        <div class="d-flex flex-column flex-md-row align-items-md-center gap-5 p-7 hero-lms">
             <div class="flex-grow-1 text-white">
                 <h2 class="fw-bolder text-white mb-2">{{ __('مرحباً،') }} {{ auth('admin')->user()->name }}</h2>
                 <p class="text-white opacity-75 mb-0">{{ brand('site_name') }} • {{ __('لديك') }} <b>{{ $stats['pending_reviews'] ?? 0 }}</b> {{ __('تسليمات بانتظار التصحيح') }}</p>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a href="{{ route('admin.videos.create') }}" class="btn btn-light btn-sm"><i class="ki-outline ki-video fs-4"></i> {{ __('فيديو') }}</a>
+                <a href="{{ route('admin.videos.create') }}" class="btn btn-light btn-sm"><i class="ki-outline ki-youtube fs-4"></i> {{ __('فيديو') }}</a>
                 <a href="{{ route('admin.courses.create') }}" class="btn btn-light btn-sm"><i class="ki-outline ki-book-open fs-4"></i> {{ __('حصة') }}</a>
                 <a href="{{ route('admin.assignments.create') }}" class="btn btn-light btn-sm"><i class="ki-outline ki-file fs-4"></i> {{ __('واجب') }}</a>
                 <a href="{{ route('admin.exams.create') }}" class="btn btn-light btn-sm"><i class="ki-outline ki-clipboard fs-4"></i> {{ __('امتحان') }}</a>

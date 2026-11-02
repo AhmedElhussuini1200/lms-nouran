@@ -27,7 +27,10 @@ if(!function_exists('storeAndPushNotificationInHome')){
 
         /* push notifications to all users */
         $firebaseToken = auth()->user()->whereNotNull('device_token')->pluck('device_token')->all();
-        $SERVER_API_KEY = "AAAAdaClkUc:APA91bFvu0zGXOeq2_lBLwoHBUGH37Bdk_zBjh8Dg__55nmsWRtwk_njpEzCLc29Ik5S2KHW34vxNiQb2RcihiEJXZVPh8A3FPawZPxVH_MDf06x06VzBPXEt7iKhTur4tbzzg_RD_8H"; //use your server api key
+        $SERVER_API_KEY = config('services.fcm.server_key');
+        if (!$SERVER_API_KEY) {
+            return null;
+        }
 
         $data = [
             "registration_ids" => $firebaseToken,

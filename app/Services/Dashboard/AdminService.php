@@ -108,6 +108,7 @@ class AdminService
                         'phone' => $data['parent_phone'] ?? null,
                         'type' => 'parent',
                         'password' => Hash::make('12345678'),
+                        'must_change_password' => true,
                     ]);
                 }
                 $parent->students()->syncWithoutDetaching([$admin->id]);
@@ -200,7 +201,8 @@ class AdminService
             $s = Admin::create([
                 'name' => $row['name'], 'email' => $row['email'], 'phone' => $row['phone'] ?? null,
                 'type' => 'student', 'grade' => $row['grade'],
-                'password' => \Illuminate\Support\FacadesHash::make('12345678'),
+                'password' => Hash::make('12345678'),
+                'must_change_password' => true,
             ]);
             if (! empty($row['teacher_id'])) {
                 $s->enrolledTeachers()->attach($row['teacher_id']);

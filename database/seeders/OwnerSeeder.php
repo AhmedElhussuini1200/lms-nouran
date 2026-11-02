@@ -11,20 +11,21 @@ class OwnerSeeder extends Seeder
 {
     public function run(): void
     {
+        $password = env('OWNER_PASSWORD');
+        if (app()->isProduction() && strlen((string) $password) < 12) {
+            throw new \RuntimeException('OWNER_PASSWORD (12+ chars) is required in production');
+        }
+
+        // كلمة المرور بتتحدد عند الإنشاء بس — تشغيل الـ seeder تاني ما يغيرهاش
         $owner = Admin::firstOrCreate(
-            ['email' => 'ahmedsuperadmin@lms.com'],
+            ['email' => env('OWNER_EMAIL', 'ahmedsuperadmin@lms.com')],
             [
                 'name' => 'Ahmed Elhussini',
-                'password' => Hash::make('password'),
+                'password' => Hash::make($password ?: 'password'),
                 'type' => 'admin',
                 'phone' => '01000000000',
             ]
         );
-
-        // لو الحساب موجود بكلمة مرور قديمة، حدثها للافتراضية
-        if (!$owner->wasRecentlyCreated) {
-            $owner->update(['password' => Hash::make('password'), 'type' => 'admin', 'is_blocked' => 0]);
-        }
 
         $role = Role::where('name_en', 'super admin')->first();
         if ($role) {

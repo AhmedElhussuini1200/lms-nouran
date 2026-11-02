@@ -9,7 +9,7 @@
 <!--begin::Hero-->
 <div class="card mb-7 overflow-hidden">
     <div class="card-body p-0">
-        <div class="d-flex flex-column flex-md-row align-items-md-center gap-5 p-7" style="background: linear-gradient(120deg, {{ brand('primary_color', '#1b84ff') }} 0%, {{ brand('primary_color', '#1b84ff') }}cc 55%, {{ brand('secondary_color', '#17c653') }}bb 100%);">
+        <div class="d-flex flex-column flex-md-row align-items-md-center gap-5 p-7 hero-lms">
             <div class="flex-grow-1 text-white">
                 <h2 class="fw-bolder text-white mb-2">{{ __('مرحباً،') }} {{ auth('admin')->user()->name }}</h2>
                 <p class="text-white opacity-75 mb-0">{{ __('متوسطك') }}: <b>{{ $insight['avg'] ?? '—' }}%</b> • {{ __('الاتجاه') }}: {{ ($insight['trend'] ?? 'flat') === 'up' ? __('صاعد') : (($insight['trend'] ?? 'flat') === 'down' ? __('نازل') : __('ثابت')) }}</p>

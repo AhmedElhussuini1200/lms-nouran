@@ -12,10 +12,15 @@ class PaymentRepository implements PaymentRepositoryInterface
     public function index(Request $request)
     {
         $user = auth('admin')->user();
-        $query = Payment::with(['student:id,name,grade', 'payer:id,name,type', 'status'])->orderBy('month', 'desc');
+        $query = Payment::with(['student:id,name,grade', 'teacher:id,name,brand_name', 'payer:id,name,type', 'status'])->orderBy('month', 'desc');
 
         if ($user && $user->type === 'student') {
             $query->where('student_id', $user->id);
+        }
+
+        // المدرس يشوف فواتيره هو فقط
+        if ($user && $user->type === 'teacher') {
+            $query->where('teacher_id', $user->id);
         }
 
         if ($user && $user->type === 'parent') {
@@ -57,6 +62,7 @@ class PaymentRepository implements PaymentRepositoryInterface
         $year = $year ?? date('Y');
         $rows = Payment::selectRaw('month, SUM(amount) as total, SUM(paid_amount) as paid')
             ->where('month', 'like', $year . '-%')
+            ->when(auth('admin')->user()?->type === 'teacher', fn ($q) => $q->where('teacher_id', auth('admin')->id()))
             ->groupBy('month')->orderBy('month')->get();
 
         return [

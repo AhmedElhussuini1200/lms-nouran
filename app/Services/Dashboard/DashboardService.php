@@ -138,7 +138,7 @@ class DashboardService
                 return view('dashboard.student', [
                     'teacher' => $teacher,
                     'stats' => [
-                        'courses' => Course::where('grade', $grade)->count(),
+                        'courses' => Course::visibleTo($user)->count(),
                         'assignments' => Assignment::where('grade', $grade)->count(),
                         'exams' => Exam::where('grade', $grade)->count(),
                         'videos' => Video::where('grade', $grade)->count(),
@@ -148,7 +148,7 @@ class DashboardService
                             ->distinct()->count(\Illuminate\Support\Facades\DB::raw('DATE(submitted_at)')),
                     ],
                     'insight' => $insight,
-                    'upcomingCourses' => Course::where('grade', $grade)->where('scheduled_at', '>=', now())->orderBy('scheduled_at')->limit(5)->get(),
+                    'upcomingCourses' => Course::visibleTo($user)->where('scheduled_at', '>=', now())->orderBy('scheduled_at')->limit(5)->get(),
                     'pendingAssignments' => Assignment::where('grade', $grade)->whereNotIn('id', $submittedAssignmentIds)->orderBy('due_date')->limit(5)->get(),
                     'overdueAssignments' => Assignment::where('grade', $grade)->whereNotIn('id', $submittedAssignmentIds)->where('due_date', '<', now())->count(),
                     'upcomingExams' => Exam::where('grade', $grade)->where('exam_date', '>=', now())->orderBy('exam_date')->limit(3)->get(),

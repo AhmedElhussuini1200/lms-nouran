@@ -6,6 +6,9 @@ use App\Models\Admin;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use App\Services\WhatsappService;
+use App\Services\Finance\LedgerService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use App\Repositories\Dashboard\Contracts\PaymentRepositoryInterface;
 
 class PaymentService
@@ -13,7 +16,7 @@ class PaymentService
     protected $paymentRepository;
     protected $whatsapp;
 
-    public function __construct(PaymentRepositoryInterface $paymentRepository, WhatsappService $whatsapp)
+    public function __construct(PaymentRepositoryInterface $paymentRepository, WhatsappService $whatsapp, protected LedgerService $ledger)
     {
         $this->paymentRepository = $paymentRepository;
         $this->whatsapp = $whatsapp;
@@ -38,7 +41,9 @@ class PaymentService
         $students = Admin::where('type', 'student')->orderBy('name')->get(['id', 'name', 'grade']);
         $grades = ['1_secondary' => __('الأول الثانوي'), '2_secondary' => __('الثاني الثانوي'), '3_secondary' => __('الثالث الثانوي')];
 
-        return view('dashboard.payments.create', compact('students', 'grades'));
+        $teachers = Admin::where('type', 'teacher')->orderBy('name')->get(['id', 'name', 'brand_name', 'subject']);
+
+        return view('dashboard.payments.create', compact('students', 'grades', 'teachers'));
     }
 
     public function store(Request $request)
@@ -46,6 +51,7 @@ class PaymentService
         $this->authorizeManage();
         $data = $request->validate([
             'student_id' => ['required', 'exists:admins,id'],
+            'teacher_id' => ['nullable', Rule::exists('admins', 'id')->where('type', 'teacher')],
             'month' => ['required', 'regex:/^\d{4}-\d{2}$/'],
             'amount' => ['required', 'numeric', 'min:0'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
@@ -53,20 +59,20 @@ class PaymentService
             'payer_name' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
         ]);
-        $data['paid_amount'] = $data['paid_amount'] ?? 0;
+        $paidNow = (float) ($data['paid_amount'] ?? 0);
+        $data['paid_amount'] = 0; // المدفوع يتسجل كحركة في الدفتر بعد إنشاء الفاتورة
+        $data['teacher_id'] = $data['teacher_id'] ?? null;
         $data['created_by'] = auth('admin')->id();
-        // لو في مبلغ مدفوع مع الإنشاء: الدافع هو منشئ الفاتورة ما لم يُذكر اسم آخر
-        if ((float) $data['paid_amount'] > 0 && empty($data['paid_by'] ?? null)) {
-            $data['paid_by'] = auth('admin')->id();
-            $data['payer_name'] = $data['payer_name'] ?? auth('admin')->user()->name;
-        }
 
         // منع الفاتورة المكررة برسالة واضحة بدل خطأ SQL
-        $exists = Payment::where('student_id', $data['student_id'])->where('month', $data['month'])->first();
+        // فاتورة واحدة لكل (طالب + مدرس + شهر)
+        $exists = Payment::where('student_id', $data['student_id'])->where('month', $data['month'])
+            ->where(fn ($q) => $data['teacher_id'] ? $q->where('teacher_id', $data['teacher_id']) : $q->whereNull('teacher_id'))
+            ->first();
         if ($exists) {
             if ($request->ajax()) {
                 return response()->json([
-                    'message' => __('توجد فاتورة لهذا الطالب في نفس الشهر'),
+                    'message' => __('توجد فاتورة لهذا الطالب مع نفس المدرس في نفس الشهر'),
                     'errors' => ['month' => [__('توجد فاتورة لهذا الطالب في نفس الشهر — تم فتحها للتعديل')]],
                     'url' => route('admin.payments.edit', $exists->id),
                 ], 422);
@@ -76,7 +82,17 @@ class PaymentService
                 ->with('success', __('توجد فاتورة لهذا الطالب في نفس الشهر — تم فتحها للتعديل'));
         }
 
-        $payment = $this->paymentRepository->store($data);
+        $payment = DB::transaction(function () use ($data, $paidNow) {
+            $payment = $this->paymentRepository->store($data);
+            if ($paidNow > 0) {
+                $this->ledger->record($payment, $paidNow, [
+                    'source' => 'cash', 'method' => $data['method'] ?? 'cash',
+                    'payer_name' => $data['payer_name'] ?? null, 'created_by' => auth('admin')->id(),
+                ]);
+            }
+
+            return $payment->refresh();
+        });
         $this->notifyPayment($payment, __('فاتورة شهر جديد'));
 
         if ($request->ajax()) {
@@ -89,6 +105,8 @@ class PaymentService
     public function edit(Payment $payment)
     {
         $this->authorizeManage();
+
+        $payment->load(['teacher:id,name,brand_name', 'transactions' => fn ($q) => $q->latest('id')]);
 
         return view('dashboard.payments.edit', compact('payment'));
     }
@@ -104,23 +122,25 @@ class PaymentService
             'notes' => ['nullable', 'string'],
         ]);
 
-        // الدافع: اللي زوّد المدفوع — لو ولي أمر/طالب دفع بنفسه يتسجل هو
-        $oldPaid = (float) $payment->paid_amount;
-        $newPaid = (float) ($data['paid_amount'] ?? $oldPaid);
-        $me = auth('admin')->user();
-        if ($newPaid > $oldPaid && in_array($me->type, ['parent', 'student'])) {
-            $data['paid_by'] = $me->id;
-            $data['payer_name'] = $me->name;
-        } elseif (! empty($data['payer_name']) && empty($payment->paid_by)) {
-            $data['paid_by'] = $me->id;
-        }
-        // تحصيل الإدارة/المدرس نقداً = موثّق تلقائياً
-        if (in_array($me->type, ['admin', 'teacher'])) {
-            $data['receipt_verified'] = true;
-            $data['unverified_amount'] = 0;
-        }
+        // "إجمالي المدفوع" الجديد يتحول لحركة بالفرق: موجب = تحصيل، سالب = تصحيح (ويعكس نصيب المدرس)
+        $newPaid = array_key_exists('paid_amount', $data) && $data['paid_amount'] !== null ? (float) $data['paid_amount'] : null;
+        unset($data['paid_amount']);
 
-        $this->paymentRepository->update($data, $payment);
+        DB::transaction(function () use ($payment, $data, $newPaid) {
+            $payment->update($data);
+            $delta = $newPaid === null ? 0.0 : round($newPaid - (float) $payment->fresh()->paid_amount, 2);
+            if ($delta != 0.0) {
+                $this->ledger->record($payment, $delta, [
+                    'source' => $delta > 0 ? 'cash' : 'adjustment',
+                    'method' => $data['method'] ?? $payment->method ?? 'cash',
+                    'payer_name' => $delta > 0 ? ($data['payer_name'] ?? null) : null,
+                    'created_by' => auth('admin')->id(),
+                ]);
+            } else {
+                $this->ledger->recalculate($payment); // تغيير المطلوب يغيّر الحالة
+            }
+        });
+
         $this->notifyPayment($payment->fresh(), __('تحديث مدفوعات'));
 
         if ($request->ajax()) {
@@ -133,6 +153,15 @@ class PaymentService
     public function destroy(Request $request, Payment $payment)
     {
         $this->authorizeManage();
+        // فاتورة عليها حركات فلوس ما تتمسحش — التصحيح يكون بحركة عكسية عشان الدفتر يفضل سليم
+        if ($payment->transactions()->where('status', '!=', 'rejected')->exists()) {
+            $message = __('لا يمكن حذف فاتورة عليها مدفوعات — صفّر المدفوع أولاً');
+            if ($request->ajax()) {
+                return response()->json(['message' => $message, 'errors' => ['payment' => [$message]]], 422);
+            }
+
+            return back()->with('error_message', $message);
+        }
         $this->paymentRepository->destroy($payment);
 
         if ($request->ajax()) {

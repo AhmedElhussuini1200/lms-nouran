@@ -47,7 +47,7 @@ class AttendanceService
     {
         $course = Course::where('qr_token', $token)->firstOrFail();
         $user = auth('admin')->user();
-        abort_unless($user->type === 'student' && $user->grade === $course->grade, 403);
+        abort_unless($user->type === 'student' && $user->canAccessContent($course), 403);
 
         Attendance::updateOrCreate(
             ['course_id' => $course->id, 'student_id' => $user->id, 'date' => today()->format('Y-m-d')],

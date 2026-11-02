@@ -26,7 +26,7 @@ class AdminAuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => 'required|email|exists:admins,email',
+            'email' => 'required|email',
             'password' => 'required',
         ]);
         if (Auth::guard('admin')->attempt($credentials, $request->has('remember_me'))) {
@@ -65,13 +65,15 @@ class AdminAuthController extends Controller
         }
 
         throw ValidationException::withMessages([
-            'password' => __('The password is incorrect'),
+            'password' => __('بيانات الدخول غير صحيحة'),
         ]);
     }
 
-    public function logout()
+    public function logout(Request $request)
     {
         Auth::guard('admin')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
         return redirect()->route('admin.login-form');
     }
 
@@ -84,13 +86,14 @@ class AdminAuthController extends Controller
 
     public function sendResetLinkEmail(Request $request)
     {
-        $request->validate(['email' => 'required|email|exists:admins,email']);
+        $request->validate(['email' => 'required|email']);
 
         $status = Password::broker('admins')->sendResetLink(
             $request->only('email')
         );
 
-        return $status === Password::RESET_LINK_SENT
+        // نفس الرد لو الإيميل مش موجود عشان محدش يكتشف الحسابات
+        return in_array($status, [Password::RESET_LINK_SENT, Password::INVALID_USER])
             ? back()->with('success', __('تم إرسال رابط الاستعادة — تحقق من بريدك'))
             : back()->withErrors(['email' => __($status)]);
     }

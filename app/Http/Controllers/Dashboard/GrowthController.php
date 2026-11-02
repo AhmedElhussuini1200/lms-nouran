@@ -9,22 +9,41 @@ use App\Models\Payment;
 use App\Models\Referral;
 use App\Models\StudentPoint;
 use App\Models\Wallet;
+use App\Services\Finance\LedgerService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 // كوبونات + إحالات + محافظ
 class GrowthController extends Controller
 {
     // استخدام كوبون على فاتورة
-    public function applyCoupon(Request $request, Payment $payment)
+    public function applyCoupon(Request $request, Payment $payment, LedgerService $ledger)
     {
+        Gate::forUser(auth('admin')->user())->authorize('pay', $payment);
         $request->validate(['code' => ['required', 'string']]);
-        $coupon = Coupon::where('code', $request->code)->first();
-        if (! $coupon || ! $coupon->isValid()) {
-            return back()->with('error_message', __('كود غير صالح أو منتهي'));
+
+        // قفل الصفين معاً: كوبون واحد للفاتورة، والعدّاد ما يتخطاش max_uses مع الطلبات المتزامنة
+        [$error, $discount] = DB::transaction(function () use ($request, $payment, $ledger) {
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->first();
+            if ($payment->coupon_id) {
+                return [__('تم استخدام كوبون على هذه الفاتورة من قبل'), 0];
+            }
+            $coupon = Coupon::where('code', $request->code)->lockForUpdate()->first();
+            if (! $coupon || ! $coupon->isValid()) {
+                return [__('كود غير صالح أو منتهي'), 0];
+            }
+            $discount = $coupon->discountFor((float) $payment->amount);
+            $payment->update(['amount' => max(0, (float) $payment->amount - $discount), 'coupon_id' => $coupon->id]);
+            $coupon->increment('used_count');
+            $ledger->recalculate($payment); // الخصم ممكن يخلّي الفاتورة مدفوعة بالكامل
+
+            return [null, $discount];
+        });
+
+        if ($error) {
+            return back()->with('error_message', $error);
         }
-        $discount = $coupon->discountFor((float) $payment->amount);
-        $payment->update(['amount' => max(0, (float) $payment->amount - $discount)]);
-        $coupon->increment('used_count');
 
         return back()->with('success', __('تم تطبيق خصم') . ': ' . $discount . ' ج');
     }
@@ -57,23 +76,5 @@ class GrowthController extends Controller
         $txs = $wallet->transactions()->latest()->limit(30)->get();
 
         return view('dashboard.growth.wallet', compact('wallet', 'txs'));
-    }
-
-    // عمولة مدرس عند تحصيل فاتورة طالب في صفه
-    public static function teacherCommission(Payment $payment, float $rate = 0.10): void
-    {
-        $student = $payment->student;
-        if (! $student) {
-            return;
-        }
-        $teacherId = \App\Models\Course::where('grade', $student->grade)->value('teacher_id')
-            ?? \App\Models\Video::where('grade', $student->grade)->value('teacher_id');
-        if (! $teacherId) {
-            return;
-        }
-        $teacher = Admin::find($teacherId);
-        if ($teacher) {
-            Wallet::for($teacher)->credit((float) $payment->paid_amount * $rate, 'commission:' . $payment->id);
-        }
     }
 }

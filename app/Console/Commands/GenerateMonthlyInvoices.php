@@ -37,14 +37,14 @@ class GenerateMonthlyInvoices extends Command
                 $studentIds = Admin::where('type', 'student')->whereIn('grade', $grades)->pluck('id');
             }
             foreach ($studentIds as $sid) {
-                $exists = Payment::where('student_id', $sid)->where('month', $month)->exists();
+                $exists = Payment::where('student_id', $sid)->where('teacher_id', $t->id)->where('month', $month)->exists();
                 if ($exists) {
                     $skipped++;
                     continue;
                 }
                 if (! $dry) {
                     Payment::create([
-                        'student_id' => $sid, 'month' => $month, 'amount' => $fee,
+                        'student_id' => $sid, 'teacher_id' => $t->id, 'month' => $month, 'amount' => $fee,
                         'paid_amount' => 0, 'method' => explode(',', $t->pay_methods ?? 'cash')[0] ?? 'cash',
                         'notes' => __('باقة') . ' ' . ($t->brand_name ?? $t->name) . ': ' . $t->monthly_classes . ' × ' . $t->price_per_class,
                         'created_by' => $t->id,

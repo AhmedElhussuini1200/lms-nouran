@@ -20,7 +20,8 @@ class WhatsappController extends Controller
     {
         abort_unless(in_array(auth('admin')->user()->type, ['admin', 'teacher']), 403);
 
-        $query = Admin::whereNotNull('phone')->orderBy('name');
+        $query = Admin::whereNotNull('phone')->orderBy('name')
+            ->when($this->teacherRecipients(), fn ($q, $ids) => $q->whereIn('id', $ids));
         if ($request->filled('type') && $request->type !== 'all') {
             $query->where('type', $request->type);
         }
@@ -32,7 +33,7 @@ class WhatsappController extends Controller
         $prefillMsg = $request->get('message', '');
 
         $gateway = null;
-        if (config('services.whatsapp.provider') === 'gateway') {
+        if (config('services.whatsapp.provider') === 'gateway' && auth('admin')->user()->type === 'admin') {
             $gateway = app(WhatsappService::class)->gatewayStatus();
         }
 
@@ -43,7 +44,9 @@ class WhatsappController extends Controller
     {
         abort_unless(in_array(auth('admin')->user()->type, ['admin', 'teacher']), 403);
 
+        $me = auth('admin')->user();
         $query = \App\Models\WhatsappLog::with(['recipient:id,name', 'sender:id,name'])
+            ->when($me->type === 'teacher', fn ($q) => $q->where('sent_by', $me->id))
             ->orderByDesc('id');
 
         if ($request->filled('status') && $request->status !== 'all') {
@@ -66,6 +69,9 @@ class WhatsappController extends Controller
 
         $sent = 0;
         $failed = 0;
+        $recipients = $this->teacherRecipients();
+        abort_if($recipients && collect($data['admin_ids'])->diff($recipients)->isNotEmpty(), 403);
+
         foreach (Admin::whereIn('id', $data['admin_ids'])->get() as $user) {
             // رسالة محددة لو السبب عدم وجود مفتاح CallMeBot
             if (config('services.whatsapp.provider') === 'callmebot'
@@ -86,5 +92,32 @@ class WhatsappController extends Controller
         }
 
         return redirect()->back()->with($failed && !$sent ? 'error_message' : 'success', $message);
+    }
+
+    // البوابة على localhost: المتصفح ياخد الـ QR والحالة من هنا، والمفتاح يفضل على السيرفر
+    public function gatewayQr()
+    {
+        $png = $this->whatsapp->gatewayQr();
+        abort_unless($png, 404);
+
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'no-store']);
+    }
+
+    public function gatewayStatus()
+    {
+        return response()->json($this->whatsapp->gatewayStatus());
+    }
+
+    // طلاب المدرس وأولياء أمورهم — null للإدارة (الكل)
+    protected function teacherRecipients(): ?\Illuminate\Support\Collection
+    {
+        $me = auth('admin')->user();
+        if ($me->type !== 'teacher') {
+            return null;
+        }
+        $students = $me->enrolledStudents()->pluck('admins.id');
+        $parents = \Illuminate\Support\Facades\DB::table('student_parent')->whereIn('student_id', $students)->pluck('parent_id');
+
+        return $students->merge($parents)->unique()->values();
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Services\WhatsappService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 
@@ -17,14 +18,18 @@ class WhatsappBotController extends Controller
     // webhook من البوابة (بدون auth — يتحقق بمفتاح البوابة)
     public function inbound(Request $request, WhatsappService $whatsapp)
     {
-        if ($request->header('x-api-key') !== config('services.whatsapp.gateway_key') && app()->isProduction()) {
-            abort(401);
+        // المفتاح إلزامي في كل البيئات؛ الاستثناء الوحيد: local بدون مفتاح مضبوط (تجارب)
+        $key = (string) config('services.whatsapp.gateway_key');
+        if ($key === '') {
+            abort_unless(app()->isLocal(), 401);
+        } else {
+            abort_unless(hash_equals($key, (string) $request->header('x-api-key')), 401);
         }
 
         $request->validate([
             'phone' => ['required', 'string'],
             'text' => ['nullable', 'string'],
-            'media_url' => ['nullable', 'string'],
+            'media_url' => ['nullable', 'url:http,https'],
             'assignment_id' => ['nullable', 'integer'],
         ]);
 
@@ -38,9 +43,10 @@ class WhatsappBotController extends Controller
             return response()->json(['ok' => false, 'error' => 'student_not_found'], 404);
         }
 
-        $assignment = $request->assignment_id
-            ? Assignment::find($request->assignment_id)
-            : Assignment::where('grade', $student->grade)->latest()->first();
+        // الواجب لازم يكون من صف الطالب حتى لو اتبعت رقمه صريح
+        $assignment = Assignment::where('grade', $student->grade)
+            ->when($request->assignment_id, fn ($q) => $q->whereKey($request->assignment_id))
+            ->latest()->first();
 
         if (! $assignment) {
             return response()->json(['ok' => false, 'error' => 'no_assignment'], 422);
@@ -49,9 +55,11 @@ class WhatsappBotController extends Controller
         $filePath = null;
         if ($request->media_url) {
             try {
-                $contents = file_get_contents($request->media_url);
-                $filePath = 'whatsapp_hw/' . $student->id . '_' . time() . '.jpg';
-                Storage::disk('public')->put($filePath, $contents);
+                $media = Http::timeout(15)->get($request->media_url);
+                if ($media->successful() && str_starts_with((string) $media->header('Content-Type'), 'image/') && strlen($media->body()) <= 8 * 1024 * 1024) {
+                    $filePath = 'whatsapp_hw/' . $student->id . '_' . time() . '.jpg';
+                    Storage::disk('public')->put($filePath, $media->body());
+                }
             } catch (\Throwable) {
             }
         }

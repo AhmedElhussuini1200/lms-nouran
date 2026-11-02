@@ -23,6 +23,10 @@ class SendScheduledReminders extends Command
         foreach ($today as $course) {
             $students = \App\Models\Admin::where('type', 'student')->where('grade', $course->grade)->with('parents')->get();
             foreach ($students as $s) {
+                // الطالب اللي الحصة مقفولة عليه بياخد تذكير الفاتورة تحت بس
+                if (! $s->canAccessContent($course)) {
+                    continue;
+                }
                 $msg = __('تذكير: حصة اليوم') . ' ' . $course->title . ' - ' . $course->scheduled_at->format('H:i');
                 if (! $dry) {
                     notifyAdmin($s->id, __('حصة اليوم'), $msg, 'info', route('admin.courses.show', $course->id));

@@ -59,7 +59,7 @@ class CourseService
         $attStats = ['present' => (clone $att)->where('status', 'present')->count(), 'absent' => (clone $att)->where('status', 'absent')->count(), 'late' => (clone $att)->where('status', 'late')->count()];
         // فواتير شهر الحصة لطلبة نفس الصف (سياق الفلوس)
         $month = $course->scheduled_at?->format('Y-m');
-        $invoices = $month ? \App\Models\Payment::with('student:id,name')->where('month', $month)->whereHas('student', fn ($q) => $q->where('grade', $course->grade))->get() : collect();
+        $invoices = $month ? \App\Models\Payment::with('student:id,name')->where('month', $month)->where(fn ($q) => $q->where('teacher_id', $course->teacher_id)->orWhereNull('teacher_id'))->whereHas('student', fn ($q) => $q->where('grade', $course->grade))->get() : collect();
 
         return view('dashboard.courses.show', compact('course', 'attStats', 'invoices', 'month'));
     }
@@ -147,11 +147,8 @@ class CourseService
     public function events(Request $request)
     {
         $user = auth('admin')->user();
-        $query = Course::with('teacher:id,name')->whereNotNull('scheduled_at');
+        $query = Course::with('teacher:id,name')->visibleTo($user)->whereNotNull('scheduled_at');
 
-        if ($user->type === 'student' && $user->grade) {
-            $query->where('grade', $user->grade);
-        }
         if ($user->type === 'teacher') {
             $query->where('teacher_id', $user->id);
         }

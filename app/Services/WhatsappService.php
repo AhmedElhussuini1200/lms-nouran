@@ -31,13 +31,15 @@ class WhatsappService
             && !empty(config('services.whatsapp.phone_id'));
     }
 
-    public function send(string $to, string $message, ?string $apiKey = null, ?int $adminId = null): bool
+    // $sensitive: نص الرسالة (زي OTP) ما يتخزنش في السجلات خارج local
+    public function send(string $to, string $message, ?string $apiKey = null, ?int $adminId = null, bool $sensitive = false): bool
     {
         $to = $this->normalize($to);
+        $logged = $sensitive && !app()->isLocal() ? '[redacted]' : $message;
 
         if (!$this->enabled() || !$to) {
-            $this->log($adminId, $to ?? '', $message, 'skipped', 'service disabled or invalid number');
-            Log::info('[WhatsApp skipped]', ['to' => $to, 'message' => $message]);
+            $this->log($adminId, $to ?? '', $logged, 'skipped', 'service disabled or invalid number');
+            Log::info('[WhatsApp skipped]', ['to' => $to, 'message' => $logged]);
             return false;
         }
 
@@ -48,10 +50,10 @@ class WhatsappService
                 'evolution' => $this->sendViaEvolution($to, $message),
                 default => $this->sendViaMeta($to, $message),
             };
-            $this->log($adminId, $to, $message, $ok ? 'sent' : 'failed', $ok ? null : 'provider returned failure');
+            $this->log($adminId, $to, $logged, $ok ? 'sent' : 'failed', $ok ? null : 'provider returned failure');
             return $ok;
         } catch (\Throwable $e) {
-            $this->log($adminId, $to ?? '', $message, 'failed', $e->getMessage());
+            $this->log($adminId, $to ?? '', $logged, 'failed', $e->getMessage());
             Log::warning('[WhatsApp exception] ' . $e->getMessage());
             return false;
         }
@@ -88,7 +90,7 @@ class WhatsappService
             return false;
         }
 
-        $response = Http::withHeaders(['x-api-key' => $key])->post("{$base}/send", [
+        $response = Http::withHeaders(['x-api-key' => $key])->timeout(15)->post("{$base}/send", [
             'to' => $to,
             'message' => $message,
         ]);
@@ -105,10 +107,22 @@ class WhatsappService
     {
         try {
             $base = rtrim(config('services.whatsapp.gateway_url', 'http://127.0.0.1:3100'), '/');
-            $response = Http::timeout(5)->get("{$base}/status");
+            $response = Http::withHeaders(['x-api-key' => config('services.whatsapp.gateway_key')])->timeout(5)->get("{$base}/status");
             return $response->successful() ? $response->json() : ['ok' => false];
         } catch (\Throwable $e) {
             return ['ok' => false];
+        }
+    }
+
+    // صورة QR للربط — null لو الرقم مربوط أو البوابة مش متاحة
+    public function gatewayQr(): ?string
+    {
+        try {
+            $base = rtrim(config('services.whatsapp.gateway_url', 'http://127.0.0.1:3100'), '/');
+            $response = Http::withHeaders(['x-api-key' => config('services.whatsapp.gateway_key')])->timeout(5)->get("{$base}/qr");
+            return $response->successful() && str_starts_with((string) $response->header('Content-Type'), 'image/') ? $response->body() : null;
+        } catch (\Throwable $e) {
+            return null;
         }
     }
 

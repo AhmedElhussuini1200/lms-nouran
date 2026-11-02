@@ -55,11 +55,10 @@ class OwnershipTest extends LmsTestCase
             ->assertOk();
     }
 
-    public function test_parent_can_follow_up_any_video(): void
+    public function test_parent_sees_only_childs_videos(): void
     {
-        $this->loginAs($this->parent)
-            ->get("/dashboard/videos/{$this->t2Video->id}")
-            ->assertOk();
+        $this->loginAs($this->parent)->get("/dashboard/videos/{$this->t1Video->id}")->assertOk();
+        $this->loginAs($this->parent)->get("/dashboard/videos/{$this->t2Video->id}")->assertForbidden();
     }
 
     public function test_teacher_cannot_delete_other_teacher_video(): void

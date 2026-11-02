@@ -22,6 +22,9 @@ class ExamRepository implements ExamRepositoryInterface
             if ($user->type === 'student' && session()->has('current_teacher_id')) {
                 $query->where('teacher_id', session('current_teacher_id'));
             }
+            if ($user->type === 'parent') {
+                $user->limitToChildrenContent($query);
+            }
         } elseif ($request->filled('grade') && $request->grade !== 'all') {
             $query->where('grade', $request->grade);
         }

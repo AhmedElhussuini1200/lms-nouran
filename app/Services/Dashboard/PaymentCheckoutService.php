@@ -4,10 +4,13 @@ namespace App\Services\Dashboard;
 
 use App\Models\Course;
 use App\Models\Payment;
+use App\Models\PaymentTransaction;
+use App\Services\Finance\LedgerService;
 use App\Services\OnlinePayService;
 use App\Services\WhatsappService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * منطق الدفع أونلاين: checkout + OTP + اعتماد — الكنترولر رفيع.
@@ -17,6 +20,7 @@ class PaymentCheckoutService
     public function __construct(
         protected OnlinePayService $gateway,
         protected WhatsappService $whatsapp,
+        protected LedgerService $ledger,
     ) {}
 
     public function checkoutData(Payment $payment, string $provider): array
@@ -30,7 +34,8 @@ class PaymentCheckoutService
         ]);
 
         $payment->loadMissing('student');
-        $teacher = Course::where('grade', $payment->student->grade ?? null)
+        // مدرس الفاتورة نفسها؛ الفواتير القديمة بدون مدرس ترجع لأحدث حصة في الصف
+        $teacher = $payment->teacher ?? Course::where('grade', $payment->student->grade ?? null)
             ->with('teacher:id,name,brand_name,pay_methods,pay_details,monthly_classes,price_per_class')
             ->latest()->first()?->teacher;
 
@@ -42,10 +47,12 @@ class PaymentCheckoutService
         ];
     }
 
-    public function sendOtp(Payment $payment, float $amount, $user, ?string $receiptPath = null): void
+    // false لو الكود ما وصلش — في غير الإنتاج نكمل عادي (الواتساب غالباً مقفول)
+    public function sendOtp(Payment $payment, float $amount, $user, ?string $receiptPath = null): bool
     {
-        // كود عشوائي دائماً — للتجارب المحلية فقط يمكن تثبيته عبر OTP_FIXED_CODE
-        $code = config('app.otp_fixed_code') ?: (string) random_int(100000, 999999);
+        // كود عشوائي دائماً — للتجارب فقط يمكن تثبيته عبر OTP_FIXED_CODE، ومستحيل في الإنتاج
+        $fixed = app()->isProduction() ? null : config('app.otp_fixed_code');
+        $code = $fixed ?: (string) random_int(100000, 999999);
         Cache::put($this->otpKey($payment, $user), [
             'hash' => hash('sha256', $code),
             'amount' => $amount,
@@ -53,12 +60,15 @@ class PaymentCheckoutService
             'tries' => 0,
         ], now()->addMinutes(5));
 
-        $this->whatsapp->send(
+        $sent = $this->whatsapp->send(
             $user->phone,
             __('كود تأكيد الدفع') . ': ' . $code . ' — ' . $amount . ' ج (' . __('صالح 5 دقائق') . ')',
             $user->whatsapp_key ?? '',
-            $user->id
+            $user->id,
+            sensitive: true
         );
+
+        return $sent || ! app()->isProduction();
     }
 
     /** @return array{ok: bool, error?: string, remaining?: int} */
@@ -85,20 +95,19 @@ class PaymentCheckoutService
         return ['ok' => true, 'amount' => $data['amount'], 'receipt' => $data['receipt'] ?? null];
     }
 
+    // دفعة بإيصال: تتسجل معلقة لحد اعتماد المدرس/الإدارة — نصيب المدرس يترحّل عند الاعتماد فقط
     public function applyPayment(Payment $payment, float $amount, $user, ?string $receipt = null): Payment
     {
-        $payment->update([
-            'paid_amount' => $payment->paid_amount + $amount,
-            'paid_at' => now(),
+        $this->ledger->record($payment, $amount, [
+            'status' => PaymentTransaction::PENDING,
+            'source' => 'receipt',
+            'method' => $payment->method,
+            'receipt_image' => $receipt,
             'paid_by' => $user->id,
             'payer_name' => $user->name,
-            'receipt_image' => $receipt ?? $payment->receipt_image,
-            'unverified_amount' => $amount,
-            'receipt_verified' => false,
-            'verified_by' => null,
+            'created_by' => $user->id,
         ]);
-
-        \App\Http\Controllers\Dashboard\GrowthController::teacherCommission($payment->fresh());
+        $payment->refresh();
 
         $payment->loadMissing('student.parents');
         foreach ($payment->student->parents ?? [] as $parent) {
@@ -114,32 +123,60 @@ class PaymentCheckoutService
         return $payment;
     }
 
+    /**
+     * تسجيل دفعة مؤكدة من البوابة — مرة واحدة فقط لكل عملية (gateway_ref) مهما اتكرر الـ callback.
+     * دفعة البوابة موثّقة بذاتها فلا تحتاج اعتماد إيصال.
+     */
+    public function applyGatewayPayment(string $provider, int $paymentId, string $gatewayRef, float $amount): bool
+    {
+        return DB::transaction(function () use ($provider, $paymentId, $gatewayRef, $amount) {
+            $payment = Payment::whereKey($paymentId)->lockForUpdate()->first();
+            if (! $payment) {
+                return false;
+            }
+
+            $inserted = DB::table('payment_gateway_events')->insertOrIgnore([
+                'provider' => $provider,
+                'gateway_ref' => $gatewayRef,
+                'payment_id' => $payment->id,
+                'amount' => $amount,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            if (! $inserted) {
+                return false;
+            }
+
+            $payment->update(['provider' => $provider]);
+            $this->ledger->record($payment, $amount, [
+                'source' => 'gateway', 'method' => 'card', 'gateway_ref' => $gatewayRef,
+                'note' => $provider,
+            ]);
+
+            return true;
+        });
+    }
+
     protected function otpKey(Payment $payment, $user): string
     {
         return "pay_otp:{$payment->id}:{$user->id}";
     }
 
-    // اعتماد الإيصال من المدرس/الإدارة
+    // اعتماد الإيصالات المعلقة من المدرس/الإدارة
     public function approve(Payment $payment, $user): Payment
     {
-        $payment->update(['receipt_verified' => true, 'verified_by' => $user->id, 'unverified_amount' => 0]);
-        $payment->loadMissing('student');
+        $this->ledger->approvePending($payment, $user);
+        $payment->refresh()->loadMissing('student');
         notifyAdmin($payment->student_id, __('تم اعتماد دفعتك'), $payment->month . ' - ' . $payment->paid_amount . ' ج', 'success', route('admin.payments.index'));
 
         return $payment;
     }
 
-    // رفض الإيصال: يخصم المبلغ المعلق فقط ويمسح الإيصال
-    public function reject(Payment $payment): Payment
+    // رفض الإيصالات المعلقة: المبلغ المعلق يخرج من المدفوع
+    public function reject(Payment $payment, $user): Payment
     {
-        $payment->update([
-            'paid_amount' => max(0, (float) $payment->paid_amount - (float) $payment->unverified_amount),
-            'receipt_image' => null,
-            'unverified_amount' => 0,
-            'receipt_verified' => false,
-            'verified_by' => null,
-        ]);
-        $payment->loadMissing('student');
+        $this->ledger->rejectPending($payment, $user);
+        $payment->refresh()->loadMissing('student');
         notifyAdmin($payment->student_id, __('تم رفض إيصال الدفع'), $payment->month . ' - ' . __('أعد رفع إيصال صحيح'), 'warning', route('admin.payments.index'));
 
         return $payment;

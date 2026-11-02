@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html
-    @if (!isArabic()) lang="en" direction="ltr" style="direction:ltr" @else lang="ar" direction="rtl" style="direction:rtl" @endif
+    @if (!isArabic()) lang="en" direction="ltr" style="direction:ltr" @else lang="ar" direction="rtl"
+    style="direction:rtl" @endif
     data-theme-mode="{{ setting('theme_mode') ?? 'light' }}" data-theme="{{ setting('theme_mode') ?? 'light' }}">
 <!--begin::Head-->
 
@@ -33,6 +34,54 @@
         <link href="{{ asset('assets/css/style.bundle.css') }}" rel="stylesheet" type="text/css" />
     @endif
     <!--end::Global Stylesheets Bundle-->
+    <style>
+        /* تحسينات المظهر للصفحة */
+        .form-control {
+            background-color: rgba(255, 255, 255, 0.85) !important;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(200, 200, 200, 0.3) !important;
+        }
+        
+        .form-control:focus {
+            background-color: white !important;
+            box-shadow: 0 0 0 0.25rem rgba(27, 132, 255, 0.25) !important;
+            border-color: var(--brand-primary) !important;
+        }
+        
+        .form-control::placeholder {
+            color: rgba(100, 100, 100, 0.7) !important;
+            font-weight: 500;
+        }
+        
+        .btn-primary {
+            background-color: var(--brand-primary) !important;
+            border-color: var(--brand-primary) !important;
+            padding: 0.75rem 1.5rem !important;
+            font-weight: 600 !important;
+            transition: all 0.2s ease !important;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--brand-secondary) !important;
+            border-color: var(--brand-secondary) !important;
+            transform: translateY(-2px) !important;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15) !important;
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0) !important;
+        }
+        
+        /* تحسين عرض الشعار وال Título */
+        .text-center mb-11 {
+            padding: 1rem 0;
+        }
+        
+        h1.text-gray-900.fw-bolder.mb-3 {
+            font-size: 2rem !important;
+            letter-spacing: -0.5px !important;
+        }
+    </style>
     <script>
         // Frame-busting to prevent site from being loaded within a frame without permission (click-jacking) if (window.top != window.self) { window.top.location.replace(window.self.location.href); }
     </script>
@@ -75,7 +124,6 @@
             }
         </style>
         <!--end::Page bg image-->
-
         <!--begin::Body-->
         <div class="d-flex flex-lg-row-auto justify-content-center m-auto">
             <!--begin::Wrapper-->
@@ -94,7 +142,7 @@
                                 <h1 class="text-gray-900 fw-bolder mb-3">{{ __('Sign In') }}</h1>
                                 <!--end::Title-->
                             </div>
-                            <!--begin::Heading-->
+                            <!--end::Heading-->
 
                             <!--begin::Input group=-->
                             <div class="fv-row mb-8">
@@ -109,7 +157,7 @@
                                 <!--begin::Password-->
                                 <input type="password" placeholder="{{ __('Password') }}" name="password"
                                     autocomplete="off" class="form-control bg-transparent" />
-
+    
                                 <!--end::Password-->
                                 <p class="invalid-feedback" id="password"></p>
 
@@ -141,16 +189,10 @@
                         </form>
                         <!--end::Form-->
                         <!--begin::Footer-->
-                        <div class="d-flex flex-center flex-column-auto">
-                            <!--begin::Links-->
-                            <div class="d-flex align-items-center fw-bold fs-6">
-                                <a href="https://github.com/Ahmedelhussuini900" target="_blank"
-                                    class="text-muted text-hover-primary px-2" id="developed_by">
-                                    {{ __('Developed by') }} <img class="mx-4"
-                                        src="https://github.com/Ahmedelhussuini900">
-                                </a>
+                        <div class="d-flex flex-center flex-column-auto mt-5 pt-4 border-top border-top-dashed">
+                            <div class="text-center text-muted fs-7">
+                                {{ __('Don\'t have an account?') }} <a href="{{ route('user.register') }}" class="text-primary fw-medium">{{ __('Sign Up') }}</a>
                             </div>
-                            <!--end::Links-->
                         </div>
                         <!--end::Footer-->
                     </div>

@@ -35,6 +35,7 @@ class Admin extends Authenticatable
         'pay_methods',
         'pay_details',
         'current_teacher_id',
+        'must_change_password',
         'phone',
         'is_blocked',
         'whatsapp_key',
@@ -135,6 +136,47 @@ class Admin extends Authenticatable
     }
 
     // Helper methods
+    // نفس قواعد الوصول للمحتوى (فيديو/حصة/واجب/امتحان) في الراوت والـ API
+    public function canAccessContent($content): bool
+    {
+        return match ($this->type) {
+            'admin' => true,
+            'teacher' => (int) $content->teacher_id === (int) $this->id,
+            'student' => ($content->grade ?? null) === $this->grade && $this->isEnrolledWith($content->teacher_id)
+                && ! ($content instanceof Course && $content->isLockedFor($this)),
+            'parent' => $this->students()->get()->contains(fn ($child) => $child->canAccessContent($content)),
+            default => false,
+        };
+    }
+
+    // يقصر استعلام محتوى على اللي أبناء ولي الأمر يوصلوله
+    public function limitToChildrenContent($query, ?callable $perChild = null)
+    {
+        $children = $this->students()->get();
+
+        return $query->where(function ($q) use ($children, $perChild) {
+            $q->whereRaw('1 = 0');
+            foreach ($children as $child) {
+                $enrolled = $child->enrolledTeachers()->pluck('admins.id');
+                $q->orWhere(function ($c) use ($child, $enrolled, $perChild) {
+                    $c->where('grade', $child->grade)
+                        ->when($enrolled->isNotEmpty(), fn ($e) => $e->whereIn('teacher_id', $enrolled));
+                    if ($perChild) {
+                        $perChild($c, $child);
+                    }
+                });
+            }
+        });
+    }
+
+    // طالب بدون أي تسجيل (بيانات قديمة) يفضل على قاعدة الصف فقط
+    protected function isEnrolledWith($teacherId): bool
+    {
+        $enrolled = $this->enrolledTeachers()->pluck('admins.id');
+
+        return $enrolled->isEmpty() || $enrolled->contains($teacherId);
+    }
+
     public function isTeacher()
     {
         return $this->type === 'teacher';

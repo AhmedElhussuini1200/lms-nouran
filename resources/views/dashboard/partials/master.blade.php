@@ -1,113 +1,68 @@
 <!DOCTYPE html>
-<html
-    @if (!isArabic()) lang="en" dir="ltr" style="direction:ltr" @else lang="ar" dir="rtl"
-    style="direction:rtl" @endif
-    data-theme-mode="{{ setting('theme_mode') ?? 'light' }}" data-theme="{{ setting('theme_mode') ?? 'light' }}">
-<!--begin::Head-->
+@php
+    $lmsBrand = brand('primary_color', '#1b84ff');
+    $lmsBrand = preg_match('/^#[0-9a-fA-F]{6}$/', (string) $lmsBrand) ? $lmsBrand : '#1b84ff';
+    $lmsBrandRgb = implode(', ', sscanf($lmsBrand, '#%02x%02x%02x'));
+    $lmsNav = \App\Support\DashboardNav::for(auth('admin')->user());
+    $lmsTitle = trim($__env->yieldContent('title')) ?: (\App\Support\DashboardNav::activeLabel($lmsNav) ?? brand('site_name', __('لوحة التحكم')));
+@endphp
+<html lang="{{ isArabic() ? 'ar' : 'en' }}" dir="{{ isArabic() ? 'rtl' : 'ltr' }}" data-bs-theme="{{ isDarkMode() ? 'dark' : 'light' }}">
 
 <head>
-    @include('dashboard.partials.head')
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ $lmsTitle }} — {{ brand('site_name', __('Mission')) }}</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-primary" content="{{ $lmsBrand }}">
+    <meta name="theme-secondary" content="{{ brand('secondary_color', '#17c653') }}">
+    <link rel="shortcut icon" href="{{ asset(brand('logo')) }}" />
+    <link rel="apple-touch-icon" href="{{ asset(brand('logo')) }}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="{{ asset('assets/plugins/custom/fullcalendar/fullcalendar.bundle.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ asset('assets/plugins/custom/datatables/datatables.bundle.css') }}" rel="stylesheet" type="text/css" />
+    @if (isArabic())
+        <link href="{{ asset('assets/plugins/global/plugins.bundle.rtl.css') }}" rel="stylesheet" type="text/css" />
+        <link href="{{ asset('assets/css/style.bundle.rtl.css') }}" rel="stylesheet" type="text/css" />
+    @else
+        <link href="{{ asset('assets/plugins/global/plugins.bundle.css') }}" rel="stylesheet" type="text/css" />
+        <link href="{{ asset('assets/css/style.bundle.css') }}" rel="stylesheet" type="text/css" />
+    @endif
+    {{-- لون الهوية يغذّي متغيرات Metronic نفسها بدل ما نكسر عليها بـ !important --}}
+    <style>
+        :root, [data-bs-theme="light"], [data-bs-theme="dark"] {
+            --brand: {{ $lmsBrand }};
+            --bs-primary: {{ $lmsBrand }};
+            --bs-primary-rgb: {{ $lmsBrandRgb }};
+            --bs-primary-active: color-mix(in srgb, {{ $lmsBrand }} 85%, #000);
+            --bs-primary-light: color-mix(in srgb, {{ $lmsBrand }} 10%, transparent);
+            --bs-primary-inverse: #fff;
+            --bs-text-primary: {{ $lmsBrand }};
+            --bs-link-color: {{ $lmsBrand }};
+            --bs-link-color-rgb: {{ $lmsBrandRgb }};
+            --bs-link-hover-color: color-mix(in srgb, {{ $lmsBrand }} 85%, #000);
+        }
+    </style>
+    <link href="{{ asset('assets/css/lms-shell.css') }}?v={{ filemtime(public_path('assets/css/lms-shell.css')) }}" rel="stylesheet" type="text/css" />
     @stack('styles')
 </head>
-<!--end::Head-->
-<!--begin::Body-->
 
-<body id="kt_app_body" data-kt-app-header-fixed-mobile="true" data-kt-app-sidebar-enabled="true"
-    data-kt-app-sidebar-fixed="false" class="app-default">
-
-    <!--begin::Theme mode setup on page load-->
-    <script>
-        var defaultThemeMode = "light";
-        var themeMode;
-        if (document.documentElement) {
-            if (document.documentElement.hasAttribute("data-bs-theme-mode")) {
-                themeMode = document.documentElement.getAttribute("data-bs-theme-mode");
-            } else {
-                if (localStorage.getItem("data-bs-theme") !== null) {
-                    themeMode = localStorage.getItem("data-bs-theme");
-                } else {
-                    themeMode = defaultThemeMode;
-                }
-            }
-            if (themeMode === "system") {
-                themeMode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-            }
-            document.documentElement.setAttribute("data-bs-theme", themeMode);
-        }
-    </script>
-    <!--end::Theme mode setup on page load-->
-    <!--begin::App-->
-    <div class="d-flex flex-column flex-root app-root" id="kt_app_root">
-        <!--begin::Page-->
-        <div class="app-page flex-column flex-column-fluid" id="kt_app_page">
-            <!--begin::Header-->
-            @if (!session()->has('errors'))
-                <div id="loading-div">
-                    <div class="d-flex flex-column align-items-center gap-3">
-                        <img src="{{ asset(brand('logo')) }}" alt="{{ brand('site_name') }}">
-                        <span class="fw-bold text-gray-700">{{ brand('site_name') }}</span>
-                    </div>
-                </div>
-            @endif
+<body id="kt_app_body">
+    <div class="lms-shell" id="lms_shell">
+        @include('dashboard.partials.aside')
+        <div class="lms-backdrop" data-lms-nav-close></div>
+        <div class="lms-main">
             @include('dashboard.partials.header')
-            <!--end::Header-->
-            <!--begin::Wrapper-->
-            <div class="app-wrapper flex-column flex-row-fluid" id="kt_app_wrapper">
-                <!--begin::Wrapper container-->
-                <div class="app-container container-fluid d-flex flex-grow-1">
-                    <!--begin::Sidebar-->
-                    @include('dashboard.partials.aside')
-                    <!--end::Sidebar-->
-                    <!--begin::Main-->
-                    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
-                        <!--begin::Content wrapper-->
-                        <div class="d-flex flex-column flex-column-fluid">
-                            <!--begin::Toolbar-->
-                            {{-- <div id="kt_app_toolbar" class="app-toolbar pt-7 pt-lg-10"> --}}
-                            <!--begin::Toolbar container-->
-                            {{-- <div id="kt_app_toolbar_container"
-                                    class="app-container container-fluid d-flex align-items-stretch"> --}}
-                            <!--begin::Toolbar wrapper-->
-                            {{-- <div class="app-toolbar-wrapper d-flex flex-stack flex-wrap gap-4 w-100">
-                                        <!--begin::Page title-->
-                                        <div
-                                            class="page-title d-flex flex-column justify-content-center gap-1 me-3 ms-1">
-                                            @yield('breadcrumbs')
-                                        </div>
-                                        <!--end::Page title-->
-                                    </div> --}}
-                            <!--end::Toolbar wrapper-->
-                            {{--
-                                </div> --}}
-                            <!--end::Toolbar container-->
-                            {{--
-                            </div> --}}
-                            <!--end::Toolbar-->
-                            <!--begin::Content-->
-                            <div id="kt_app_content" class="app-content pt-4">
-                                <!--begin::Content container-->
-                                <div id="kt_app_content_container" class="container-fluid">
-                                    @yield('content')
-                                </div>
-                                <!--end::Content container-->
-                            </div>
-                            <!--end::Content-->
-                        </div>
-                        <!--end::Content wrapper-->
-                        <!--begin::Footer-->
-                        @include('dashboard.partials.footer')
-                        <!--end::Footer-->
-                    </div>
-                    <!--end:::Main-->
+            <main class="lms-content" id="kt_app_content">
+                <div id="kt_app_content_container" class="container-fluid">
+                    @yield('content')
                 </div>
-            </div>
-            <!--end::Wrapper-->
+            </main>
+            @include('dashboard.partials.footer')
         </div>
-        <!--end::Page-->
     </div>
-    <!--end::App-->
 
-    <!--end::Drawers-->
     <!--begin::Scrolltop-->
     <div id="kt_scrolltop" class="scrolltop" data-kt-scrolltop="true">
         <i class="ki-outline ki-arrow-up"></i>
@@ -147,10 +102,12 @@
                 errorAlert(@json(session('error_message')), 6000);
             }
         @endif
-        $(document).ready(function() {
-            let mode = "{{ setting('theme_mode') ?? 'light' }}";
-            localStorage.setItem("data-theme", mode);
-            localStorage.setItem("data-theme-mode", mode);
+        // القائمة الجانبية على الموبايل
+        document.querySelectorAll('[data-lms-nav-toggle]').forEach(function (b) {
+            b.addEventListener('click', function () { document.getElementById('lms_shell').classList.toggle('is-nav-open'); });
+        });
+        document.querySelectorAll('[data-lms-nav-close]').forEach(function (b) {
+            b.addEventListener('click', function () { document.getElementById('lms_shell').classList.remove('is-nav-open'); });
         });
         var favIconCounter = {{ $unreadNotifications->count() }};
         var favicon;

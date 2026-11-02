@@ -39,6 +39,10 @@ return [
         'key' => env('OPENAI_API_KEY'),
     ],
 
+    'fcm' => [
+        'server_key' => env('FCM_SERVER_KEY'),
+    ],
+
     'onlinepay' => [
         'paymob_key' => env('PAYMOB_API_KEY'),
         'paymob_public' => env('PAYMOB_PUBLIC_KEY'),

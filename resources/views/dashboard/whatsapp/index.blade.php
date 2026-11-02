@@ -31,21 +31,22 @@
 @else
 <div>
 <div class="fw-bold mb-2">{{ __('اربط رقم واتسابك: افتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← امسح الكود') }}</div>
-<img id="wa-qr" src="{{ rtrim(config('services.whatsapp.gateway_url'), '/') }}/qr" style="width:220px;height:220px;background:#fff;padding:8px;border-radius:8px;" />
+<img id="wa-qr" src="{{ route('admin.whatsapp.gateway.qr') }}" style="width:220px;height:220px;background:#fff;padding:8px;border-radius:8px;" />
 <div class="mt-2 text-muted fs-8" id="wa-qr-hint">{{ __('الكود يتحدث تلقائياً — بعد المسح الصفحة هتتحدث لوحدها') }}</div>
 </div>
 @push('scripts')
 <script>
 (function() {
-    const base = @json(rtrim(config('services.whatsapp.gateway_url'), '/'));
+    const qrUrl = @json(route('admin.whatsapp.gateway.qr'));
+    const statusUrl = @json(route('admin.whatsapp.gateway.status'));
     const img = document.getElementById('wa-qr');
     if (!img) return;
     // تحديث الكود كل 25 ثانية (صلاحيته قصيرة)
-    setInterval(() => { img.src = base + '/qr?t=' + Date.now(); }, 25000);
+    setInterval(() => { img.src = qrUrl + '?t=' + Date.now(); }, 25000);
     // فحص الاتصال كل 5 ثواني — لو اتربط نحدث الصفحة تلقائياً
     setInterval(async () => {
         try {
-            const r = await fetch(base + '/status');
+            const r = await fetch(statusUrl);
             const j = await r.json();
             if (j.connected) location.reload();
         } catch (e) {}

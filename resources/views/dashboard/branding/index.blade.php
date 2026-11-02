@@ -11,7 +11,7 @@
 @if(!empty($branding['logo']))<div class="mt-3"><img src="{{ asset($branding['logo']) }}" class="h-60px rounded border" /></div>@endif
 </div>
 <div class="col-md-6"><label class="form-label">{{ __('معاينة') }}</label>
-<div class="border rounded p-5" style="border-top: 4px solid {{ $branding['primary_color'] }} !important">
+<div class="border rounded p-5" style="border-top: 4px solid {{ $branding['primary_color'] }};">
 <span class="badge" style="background: {{ $branding['primary_color'] }}">{{ $branding['site_name'] }}</span>
 <span class="badge" style="background: {{ $branding['secondary_color'] }}">{{ __('تميز') }}</span>
 </div></div>

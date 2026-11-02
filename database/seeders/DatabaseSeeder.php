@@ -15,6 +15,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // الإنتاج: حساب المالك والبيانات الأساسية فقط — لا حسابات تجريبية بكلمات سر معروفة
+        if (app()->isProduction()) {
+            $this->call([StatusSeeder::class, RoleSeeder::class, OwnerSeeder::class]);
+
+            return;
+        }
+
         $this->call([
             TeacherSeeder::class,
             StatusSeeder::class,

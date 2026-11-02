@@ -21,7 +21,7 @@ class EngagementController extends Controller
         ]);
 
         $user = auth('admin')->user();
-        abort_unless($user->type === 'student', 403);
+        abort_unless($user->type === 'student' && $user->canAccessContent($video), 403);
 
         $duration = $request->input('duration', $video->duration_seconds ?: 0);
         $percent = $duration > 0 ? (int) min(100, round($request->watched_seconds / $duration * 100)) : 0;
@@ -78,10 +78,13 @@ class EngagementController extends Controller
 
     protected function resolve(string $type, int $id)
     {
-        return match ($type) {
+        $model = match ($type) {
             'video' => Video::findOrFail($id),
             'course' => Course::findOrFail($id),
             default => abort(404),
         };
+        abort_unless(auth('admin')->user()->canAccessContent($model), 403);
+
+        return $model;
     }
 }

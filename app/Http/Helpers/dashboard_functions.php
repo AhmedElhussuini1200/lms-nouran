@@ -51,7 +51,7 @@ if (!function_exists('uploadImageToDirectory')) {
         $model     = Str::plural($model);
         $model     = Str::ucfirst($model);
         $path      = "/Images/$model";
-        $imageName = str_replace(' ', '', 'lms_' . time() . "_" . random_int(10, 99) . $imageFile->getClientOriginalName());  // Set Image name
+        $imageName = 'lms_' . time() . '_' . Str::random(16) . '.' . $imageFile->extension();  // الامتداد من محتوى الملف مش من اسمه
         $imageFile->storeAs($path, $imageName, 'public');
         return $imageName;
     }
@@ -89,7 +89,7 @@ if (!function_exists('uploadAttachmentToDirectory')) {
     function uploadAttachmentToDirectory($file, $folder)
     {
         $folder = trim($folder, '/'); // clean up input
-        $fileName = 'attachment_' . time() . '_' . preg_replace('/\s+/', '', $file->getClientOriginalName());
+        $fileName = 'attachment_' . time() . '_' . Str::random(16) . '.' . $file->extension();
         $file->storeAs($folder, $fileName, 'public');
 
         return  $fileName;
@@ -517,7 +517,7 @@ if (!function_exists('getModelData')) {
 
 //         /** push notifications to all admins **/
 //         $firebaseToken  = Admin::whereNotNull('device_token')->pluck('device_token')->all();
-//         $SERVER_API_KEY = "AAAAdaClkUc:APA91bFvu0zGXOeq2_lBLwoHBUGH37Bdk_zBjh8Dg__55nmsWRtwk_njpEzCLc29Ik5S2KHW34vxNiQb2RcihiEJXZVPh8A3FPawZPxVH_MDf06x06VzBPXEt7iKhTur4tbzzg_RD_8H";
+//         $SERVER_API_KEY = config('services.fcm.server_key');
 
 //         $data = [
 //             "registration_ids" => $firebaseToken,
@@ -643,7 +643,10 @@ if (!function_exists('storeAndPushNotificationAdmin')) {
 
         /** push notifications to all admins **/
         $firebaseToken  = Admin::whereNotNull('device_token')->pluck('device_token')->all();
-        $SERVER_API_KEY = "AAAAbJigBxA:APA91bGEFXY9LQAOXAxOQGWaujUO_Wbm6zFf0794ROrbzf3ebjKr-l4uS6MnQIrRe4q4hTTJJx6DjR8kSkXTHHp86iXfiwI_FezdpznCLBlhJMUaMtCqE8rIC3nPv_UHarHqpVw7OpnQ";
+        $SERVER_API_KEY = config('services.fcm.server_key');
+        if (!$SERVER_API_KEY) {
+            return null;
+        }
 
         $data = [
             "registration_ids" => $firebaseToken,
@@ -733,9 +736,9 @@ if (!function_exists('storeAndPushNotificationUser')) {
 
         $firebaseTokens = $admins->pluck('device_token')->filter()->all();
 
-        if (!empty($firebaseTokens)) {
+        $SERVER_API_KEY = config('services.fcm.server_key');
 
-            $SERVER_API_KEY = "AAAAbJigBxA:APA91bGEFXY9LQAOXAxOQGWaujUO_Wbm6zFf0794ROrbzf3ebjKr-l4uS6MnQIrRe4q4hTTJJx6DjR8kSkXTHHp86iXfiwI_FezdpznCLBlhJMUaMtCqE8rIC3nPv_UHarHqpVw7OpnQ";
+        if (!empty($firebaseTokens) && $SERVER_API_KEY) {
 
             $data = [
                 "registration_ids" => $firebaseTokens,

@@ -173,7 +173,7 @@ class InsightService
         }
 
         // 4) حصة اليوم
-        $today = Course::where('grade', $student->grade)->whereDate('scheduled_at', today())->orderBy('scheduled_at')->first();
+        $today = Course::visibleTo($student)->whereDate('scheduled_at', today())->orderBy('scheduled_at')->first();
         if ($today) {
             $recs[] = ['level' => 'medium', 'icon' => '📚', 'text' => __('حصة اليوم') . ': ' . $today->title . ' — ' . $today->scheduled_at->format('H:i'), 'url' => route('admin.courses.show', $today->id)];
         }

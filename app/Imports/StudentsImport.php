@@ -42,6 +42,7 @@ class StudentsImport implements ToModel, WithHeadingRow, WithValidation, SkipsOn
         ]);
         if ($isNew || ! empty($row['password'])) {
             $admin->password = Hash::make(trim($row['password'] ?? '12345678'));
+            $admin->must_change_password = true;
         }
         $admin->save();
         $isNew ? $this->created++ : $this->updated++;
@@ -75,6 +76,7 @@ class StudentsImport implements ToModel, WithHeadingRow, WithValidation, SkipsOn
                     'phone' => $pPhone ?: null,
                     'type' => 'parent',
                     'password' => Hash::make('12345678'),
+                    'must_change_password' => true,
                 ]);
             }
             $parent->students()->syncWithoutDetaching([$admin->id]);

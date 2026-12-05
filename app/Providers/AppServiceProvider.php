@@ -99,7 +99,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', function ($request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
-        View::composer('dashboard.partials.master', function ($view) {
+        View::composer(['dashboard.partials.master', 'dashboard.m9.master'], function ($view) {
             $user = auth('admin')->user();
             if ($user) {
                 $unreadNotifications = $user->unreadNotifications();

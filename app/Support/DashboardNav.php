@@ -25,7 +25,7 @@ class DashboardNav
                 [__('الحصص'), 'book-open', 'admin.courses.index', ['admin.courses.*', 'admin.attendance.*', 'admin.live.*'], true, ['admin.courses.calendar']],
                 [__('الجدول'), 'calendar', 'admin.courses.calendar', ['admin.courses.calendar'], true],
                 [__('الفيديوهات'), 'youtube', 'admin.videos.index', ['admin.videos.*'], true],
-                [__('الواجبات'), 'file', 'admin.assignments.index', ['admin.assignments.*', 'admin.submissions.*'], true],
+                [__('الواجبات'), 'file-sheet', 'admin.assignments.index', ['admin.assignments.*', 'admin.submissions.*'], true],
                 [__('الامتحانات'), 'clipboard', 'admin.exams.index', ['admin.exams.*', 'admin.results.*'], true],
                 [__('بنك الأسئلة'), 'questionnaire-tablet', 'admin.bank.index', ['admin.bank.*'], $staff],
                 [__('المساعد الذكي'), 'artificial-intelligence', 'admin.ai.index', ['admin.ai.*'], $type !== 'parent'],

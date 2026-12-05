@@ -19,7 +19,7 @@ class ReportController extends Controller
     {
         abort_unless(in_array(auth('admin')->user()->type, ['admin', 'teacher']), 403);
 
-        return view('dashboard.reports.index');
+        return view('dashboard.m9.reports');
     }
 
     // تقرير الدرجات Excel

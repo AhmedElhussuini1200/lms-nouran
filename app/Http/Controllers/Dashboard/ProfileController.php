@@ -23,6 +23,14 @@ class ProfileController extends Controller
     {
         return $this->service->getProfileInfo();
     }
+
+    public function changeThemeMode(string $mode)
+    {
+        $mode = in_array($mode, ['light', 'dark']) ? $mode : 'light';
+        session()->put('theme_mode', $mode);
+
+        return back();
+    }
     public function updateProfileInfo(UpdateProfileInfoRequest $request)
     {
         $this->service->updateProfileInfo($request->validated());

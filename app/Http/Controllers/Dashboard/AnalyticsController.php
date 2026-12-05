@@ -18,7 +18,7 @@ class AnalyticsController extends Controller
         abort_unless(in_array(auth('admin')->user()->type, ['admin', 'teacher']), 403);
         $students = $this->computeRisk();
 
-        return view('dashboard.analytics.at-risk', compact('students'));
+        return view('dashboard.m9.at-risk', compact('students'));
     }
 
     // تنبيه أولياء أمور المتعثرين واتساب

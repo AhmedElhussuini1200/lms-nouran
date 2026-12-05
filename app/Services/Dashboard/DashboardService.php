@@ -55,7 +55,7 @@ class DashboardService
                         'paid' => (float) \App\Models\Payment::where('month', $m)->sum('paid_amount'),
                     ];
                 }
-                return view('dashboard.admin.index', [
+                return view('dashboard.m9.admin-index', [
                     'stats' => [
                         'teachers' => Admin::where('type', 'teacher')->count(),
                         'students' => Admin::where('type', 'student')->count(),
